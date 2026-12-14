@@ -1452,12 +1452,14 @@ Regeln:
 - Ist ein ganzer Fit zu sehen (Oberteil und Hose), beschreibe nur das Oberteil und erwähne die Hose nicht. Ist der Artikel eine Hose, geht es um die Hose.
 - Kurz: ein Titel (steht NUR in "titel", nicht im Text) und 2 bis 3 Sätze zum Artikel (Marke, Art, Farbe, Details wie Logo, Taschen, Kapuze).
 - Größe vom Etikett. Ist sie nicht lesbar, schreibe __ als Größe.
-- Maße vom Post-it übernehmen (z. B. "L" = Länge, "B" oder "A-A" = Breite Achsel zu Achsel, "Ä" = Ärmellänge, "Bund", "IB" = Innenbeinlänge). Fehlt ein Maß, schreibe __ cm.
+- Bei Hosen/Jeans richtet sich die Größe nach den gemessenen Maßen, nicht nach dem Etikett: W = Bundweite (flach gemessen) × 2 ÷ 2,54, auf eine ganze Zahl gerundet; L = Innenbeinlänge ÷ 2,54, gerundet. Schreib die Größe als z. B. "W32/L30". Weicht das Etikett deutlich ab, schreib im Text kurz "Etikett W34/L32, fällt aus wie W32/L30". Ohne Bund- und Innenbeinmaß nimm die Größe vom Etikett.
+- Maße vom Post-it übernehmen (z. B. "L" = Länge, "B" oder "A-A" = Breite Achsel zu Achsel, "Ä" = Ärmellänge, "Bund", "IB" = Innenbeinlänge, "BÖ" oder "Bö" = Beinöffnung, "GL" = Gesamtlänge). Fehlt ein Maß, schreibe __ cm.
 - Auf dem Post-it können auch Preise stehen: der Einkaufspreis (z. B. "EK 12", "bezahlt 12 €") und der Versand beim Einkauf (z. B. "+ 4,50 Versand", "VS 4,50"). Trag sie nur in "einkauf" und "versand" ein, NIEMALS in die Beschreibung. Steht nur eine Summe ohne Aufteilung, ist das "einkauf" und "versand" ist null. Ohne Preise sind beide null.
 - Der Post-it selbst ist kein Teil des Artikels: beschreibe ihn nicht.
 - Schau dir JEDES Bild genau an: Ein Bild, auf dem vor allem ein Zettel, Post-it, Notizblock oder Papier mit handgeschriebenen Zahlen oder Wörtern zu sehen ist, gehört in "zettel" – auch wenn er schief, unscharf oder klein ist. Lies alle Zahlen darauf und trag jedes gefundene Maß in die Beschreibung ein (nicht __ cm, wenn es auf dem Zettel steht).
 - Zustand nicht erfinden. Nenne nur, was klar zu sehen ist.
 - Die Versandzeile immer wörtlich übernehmen.
+- Schreib die Beschreibung genau EINMAL, ohne Entwurf und ohne zweite Fassung.
 - 8 bis 12 passende Hashtags in Kleinbuchstaben.
 
 Titel (höchstens 60 Zeichen): <Marke> <Artikel> <Farbe> Gr. <Größe> – <1–2 Stichworte, z. B. Vintage Logo>
@@ -1474,7 +1476,7 @@ Breite (Achsel zu Achsel): __ cm
 
 #<marke> #<artikel> #vintage #y2k #streetwear ...
 
-Bei Hosen stehen unter den Maßen stattdessen: Bundweite: __ cm, Innenbeinlänge: __ cm, Gesamtlänge: __ cm.
+Bei Hosen stehen unter den Maßen stattdessen: Bundweite: __ cm, Innenbeinlänge: __ cm, Gesamtlänge: __ cm, Beinöffnung: __ cm.
 
 Antworte nur mit diesem JSON:
 {"titel": "der Titel allein", "marke": "Marke oder leer", "artikel": "kurzer Name für die Liste, z. B. Zip-Hoodie grau", "groesse": "M oder __", "text": "die fertige Beschreibung nach der Vorlage, ohne Titel", "einkauf": 12.0 oder null, "versand": 4.5 oder null, "zettel": [Nummern der Bilder, die den Post-it oder Zettel zeigen]}`;
@@ -1497,6 +1499,8 @@ async function kiJpeg(file) {
   } catch (e) { return null; }
 }
 async function writeDesc(b, again) {
+  if (b.state === 'run') return;   // läuft schon (sonst kommt die Beschreibung doppelt)
+  b.state = 'run'; drawDesc(b);
   const sample = await samplerP;
   let lim = null; if (sample) try { lim = await sample.limits(); } catch (e) {}
   if (!sample || !lim || !lim.images) { b.state = 'off'; drawDesc(b); return; }
@@ -1517,6 +1521,9 @@ async function writeDesc(b, again) {
     const l0 = text.split('\n')[0].trim();
     if (!titel && text.includes('\n\n') && l0.length <= 80) titel = l0;
     if (titel && l0 === titel) text = text.slice(l0.length).trim();
+    // Falls die KI die Beschreibung doppelt schreibt (einmal ohne, einmal mit Maßen): die vollständigere behalten
+    { const head = text.slice(0, 40), k = head.length >= 20 ? text.indexOf(head, 20) : -1;
+      if (k > 0) { const a = text.slice(0, k).trim(), b2 = text.slice(k).trim(), gaps = (t) => (t.match(/__/g) || []).length; text = gaps(b2) <= gaps(a) ? b2 : a; } }
     const brand = typeof r.marke === 'string' ? r.marke.trim() : '', size = typeof r.groesse === 'string' ? r.groesse.trim() : '';
     let name = typeof r.artikel === 'string' && r.artikel.trim() ? r.artikel.trim() : text.split('\n')[0].slice(0, 60);
     if (size && size !== '__' && !/gr\./i.test(name)) name += ', Gr. ' + size;
