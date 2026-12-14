@@ -260,6 +260,49 @@ function colorSeg(px, W, H, I, D) {
 // Farb-Wachstum: Was dieselbe Farbe hat wie der sicher erkannte Artikel und daran hängt, gehört dazu
 // (z. B. weiße Hose auf hellem Boden, Detailfotos, bei denen die KI nur einen Teil erkennt)
 // Pinselstriche (Bildkoordinaten 0..1, Radius relativ zur Bildbreite) in eine Maske w×h malen
+// Bodenreste im Artikel: Flächen in Bodenfarbe, die an den Boden grenzen (z. B. Parkett-Keil zwischen den Hosenbeinen)
+function floorSweep(px, W, H, a) {
+  const s = Math.min(1, 320 / Math.max(W, H)), w = Math.max(16, Math.round(W * s)), h = Math.max(16, Math.round(H * s)), n = w * h;
+  const ch = [0, 1, 2].map((c) => { const t = new Float32Array(W * H); for (let i = 0; i < t.length; i++) t[i] = px[i * 4 + c]; return resize(t, W, H, w, h); });
+  const F = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const r = ch[0][i], g = ch[1][i], b = ch[2][i], y = 0.299 * r + 0.587 * g + 0.114 * b; F[i * 3] = y; F[i * 3 + 1] = (b - y) * 0.564 * 2.5; F[i * 3 + 2] = (r - y) * 0.713 * 2.5; }
+  const am = resize(a, W, H, w, h), bin = new Float32Array(n); let nm = 0;
+  for (let i = 0; i < n; i++) if (am[i] > 0.5) { bin[i] = 1; nm++; }
+  if (nm < n * 0.03 || nm > n * 0.9) return null;
+  const near = gauss(bin, w, h, Math.sqrt(n) * 0.04), inner = gauss(bin, w, h, Math.sqrt(n) * 0.015);
+  const bgS = [], itS = [];
+  for (let i = 0; i < n; i++) { if (am[i] < 0.05 && near[i] > 0.02) bgS.push(i); else if (am[i] > 0.95 && inner[i] > 0.97) itS.push(i); }
+  if (bgS.length < 60 || itS.length < 60) return null;
+  const km = (S, K) => {
+    const st = S.slice().sort((p, q) => F[p * 3] - F[q * 3]), C = new Float32Array(K * 3);
+    for (let k = 0; k < K; k++) { const i = st[Math.floor((k + 0.5) / K * st.length)]; C[k * 3] = F[i * 3]; C[k * 3 + 1] = F[i * 3 + 1]; C[k * 3 + 2] = F[i * 3 + 2]; }
+    for (let it = 0; it < 10; it++) { const A = new Float64Array(K * 3), c = new Uint32Array(K);
+      for (const i of S) { let b = 0, bd = Infinity; for (let k = 0; k < K; k++) { const d = (F[i * 3] - C[k * 3]) ** 2 + (F[i * 3 + 1] - C[k * 3 + 1]) ** 2 + (F[i * 3 + 2] - C[k * 3 + 2]) ** 2; if (d < bd) { bd = d; b = k; } } c[b]++; A[b * 3] += F[i * 3]; A[b * 3 + 1] += F[i * 3 + 1]; A[b * 3 + 2] += F[i * 3 + 2]; }
+      for (let k = 0; k < K; k++) if (c[k] > S.length * 0.02) { C[k * 3] = A[k * 3] / c[k]; C[k * 3 + 1] = A[k * 3 + 1] / c[k]; C[k * 3 + 2] = A[k * 3 + 2] / c[k]; } else C[k * 3] = 1e6; }
+    return C;
+  };
+  const md = (C, i) => { let bd = Infinity; for (let k = 0; k < C.length / 3; k++) { const d = (F[i * 3] - C[k * 3]) ** 2 + (F[i * 3 + 1] - C[k * 3 + 1]) ** 2 + (F[i * 3 + 2] - C[k * 3 + 2]) ** 2; if (d < bd) bd = d; } return Math.sqrt(bd); };
+  const CB = km(bgS, 8);
+  // Artikelfarben ohne Bodenfarbe; sieht der Artikel selbst wie der Boden aus, lieber nichts anfassen
+  const itF = itS.filter((i) => md(CB, i) > 16);
+  if (itF.length < itS.length * 0.6 || itF.length < 60) return null;
+  const CI = km(itF, 6);
+  const cand = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (am[i] > 0.3) { const dF = md(CB, i), dI = md(CI, i); if (dF < 36 && dF < dI * 0.62) cand[i] = 1; }
+  const seen = new Uint8Array(n), rem = new Float32Array(n); let nr = 0;
+  for (let i0 = 0; i0 < n; i0++) {
+    if (!cand[i0] || seen[i0]) continue;
+    const comp = [i0]; seen[i0] = 1; let touch = 0, itT = 0;
+    for (let k = 0; k < comp.length; k++) { const q = comp[k], x = q % w, y = (q / w) | 0;
+      for (const v of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, y > 0 ? q - w : -1, y < h - 1 ? q + w : -1]) { if (v < 0) continue; if (am[v] <= 0.3) touch++; else if (cand[v]) { if (!seen[v]) { seen[v] = 1; comp.push(v); } } else itT++; } }
+    // Lederpatch/Etikett in Bodenfarbe ist fast ganz vom Artikel umschlossen, ein Bodenkeil grenzt deutlich an den Boden
+    
+    if (touch > (touch + itT) * 0.3 && comp.length >= 8 && comp.length < nm * 0.12) { for (const q of comp) rem[q] = 1; nr += comp.length; }
+  }
+  if (!nr) return null;
+  return resize(gauss(rem, w, h, 0.8), w, h, W, H);
+}
+
 function rasterStrokes(strokes, w, h, grow) {
   const M = new Uint8Array(w * h);
   for (const s of strokes) {
@@ -532,6 +575,9 @@ async function run(blob, opts) {
       for (let i = 0; i < N; i++) if (Rm[i] > 0.05) a[i] *= Math.max(0, 1 - Rm[i] * 1.8);
     }
   }
+
+  // 1d) Bodenreste (Parkett zwischen den Beinen o. Ä.) entfernen, nicht bei "Trotzdem tauschen"/Korrigieren
+  if (!opts.force) { const R = floorSweep(px, W, H, a); if (R) for (let i = 0; i < N; i++) if (R[i] > 0.05) a[i] *= Math.max(0, 1 - R[i] * 1.8); }
 
   // 1c) Vom Nutzer weggemalte Stellen sind sicher Boden
   { const del = (opts.paint || []).filter((s) => s.m === 'del' && s.pts && s.pts.length);
