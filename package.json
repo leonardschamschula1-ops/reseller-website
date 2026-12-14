@@ -1,0 +1,16 @@
+{
+  "name": "reseller-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/shim.js --bundle --minify --format=iife --target=es2020 --outfile=shim.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@netlify/blobs": "^11.1.13"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "firebase": "^13.5.0"
+  }
+}

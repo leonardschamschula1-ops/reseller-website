@@ -1,0 +1,635 @@
+/* Foto-Worker: Hintergrund freistellen (BiRefNet) und Boden gegen Beton tauschen.
+   Läuft komplett im Browser. Nachrichten:
+   -> {type:'init', base}            lädt Modell
+   -> {type:'run', id, blob, opts}   bearbeitet ein Foto
+   <- {type:'progress', loaded, total, phase}
+   <- {type:'ready', backend}
+   <- {type:'done', id, blob, ms}
+   <- {type:'error', id, message} */
+let BASE = '', sessions = null, backend = 'wasm', loading = null;
+const tex = {};
+const MODELS = {
+  u2net: { parts: 3, size: 44212603, key: 'u2net-q8-v1' },
+  isnet: { parts: 3, size: 46360717, key: 'isnet-q8-v1' },
+};
+let LITE = false, TOTAL = MODELS.u2net.size + MODELS.isnet.size;
+const MAXS = 2400;
+
+function post(m, t) { self.postMessage(m, t || []); }
+
+/* ---------- Modell laden (mit IndexedDB-Cache) ---------- */
+function idb() {
+  return new Promise((res) => {
+    try {
+      const r = indexedDB.open('reseller-foto', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('m');
+      r.onsuccess = () => res(r.result);
+      r.onerror = r.onblocked = () => res(null);
+      setTimeout(() => res(null), 5000);
+    } catch (e) { res(null); }
+  });
+}
+function idbGet(db, k) {
+  return new Promise((res) => {
+    setTimeout(() => res(null), 15000);
+    try { const q = db.transaction('m').objectStore('m').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }
+    catch (e) { res(null); }
+  });
+}
+function idbPut(db, k, v) {
+  return new Promise((res) => {
+    setTimeout(() => res(false), 20000);
+    try { const t = db.transaction('m', 'readwrite'); t.objectStore('m').put(v, k); t.oncomplete = () => res(true); t.onerror = t.onabort = () => res(false); }
+    catch (e) { res(false); }
+  });
+}
+let loadedBytes = 0;
+async function fetchModel(db, name) {
+  const M = MODELS[name];
+  if (db) {
+    const c = await idbGet(db, M.key);
+    if (c && c.byteLength === M.size) { loadedBytes += M.size; post({ type: 'progress', loaded: loadedBytes, total: TOTAL, phase: 'cache' }); return new Uint8Array(c); }
+  }
+  const buf = new Uint8Array(M.size);
+  let off = 0;
+  for (let i = 0; i < M.parts; i++) {
+    const r = await fetch(BASE + 'modell/' + name + '-' + i + '.json');
+    if (!r.ok) throw new Error('Modell-Teil nicht ladbar (' + r.status + ')');
+    const j = await r.json(), bin = atob(j.base64), n = bin.length;
+    for (let k = 0; k < n; k++) buf[off + k] = bin.charCodeAt(k);
+    off += n; loadedBytes += n;
+    post({ type: 'progress', loaded: loadedBytes, total: TOTAL, phase: 'download' });
+  }
+  if (off !== M.size) throw new Error('Modell unvollständig geladen');
+  if (db) idbPut(db, M.key, buf.buffer.slice(0));
+  return buf;
+}
+async function init() {
+  const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+  importScripts(ORT + 'ort.wasm.min.js');
+  // Die Laufzeit (.wasm) kommt aus der App selbst: fremde Server darf die Seite nicht abfragen
+  const wr = await fetch(BASE + 'ort/ort-wasm-simd-threaded.wasm');
+  if (!wr.ok) throw new Error('KI-Laufzeit nicht ladbar (' + wr.status + ')');
+  ort.env.wasm.wasmBinary = await wr.arrayBuffer();
+  ort.env.wasm.wasmPaths = { mjs: ORT + 'ort-wasm-simd-threaded.mjs', wasm: BASE + 'ort/ort-wasm-simd-threaded.wasm' };
+  ort.env.wasm.proxy = false;
+  ort.env.wasm.numThreads = 1;
+  ort.env.logLevel = 'error';
+  const db = await idb();
+  // Am Handy nur U2Net: ISNet (1024 px) braucht zu viel Speicher und der Browser lädt die Seite sonst neu
+  const u = await fetchModel(db, 'u2net'), i = LITE ? null : await fetchModel(db, 'isnet');
+  post({ type: 'progress', loaded: TOTAL, total: TOTAL, phase: 'start' });
+  const o = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
+  sessions = { u2net: await ort.InferenceSession.create(u, o), isnet: i ? await ort.InferenceSession.create(i, o) : null };
+  post({ type: 'ready', backend });
+}
+
+/* ---------- Bild-Helfer ---------- */
+function blurInto(src, w, h, r, tmp, out) {
+  // Box-Blur horizontal + vertikal, Radius r (gerundet)
+  r = Math.max(0, Math.round(r));
+  if (r === 0) { out.set(src); return out; }
+  const d = 2 * r + 1;
+  for (let y = 0; y < h; y++) {
+    const o = y * w; let s = 0;
+    for (let x = -r; x <= r; x++) s += src[o + Math.min(w - 1, Math.max(0, x))];
+    for (let x = 0; x < w; x++) {
+      tmp[o + x] = s / d;
+      s += src[o + Math.min(w - 1, x + r + 1)] - src[o + Math.max(0, x - r)];
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let s = 0;
+    for (let y = -r; y <= r; y++) s += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+    for (let y = 0; y < h; y++) {
+      out[y * w + x] = s / d;
+      s += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+    }
+  }
+  return out;
+}
+function gauss(src, w, h, sigma) {
+  // drei Box-Durchgänge ≈ Gauß
+  const r = Math.max(0, Math.round(Math.sqrt(12 * sigma * sigma / 3 + 1) / 2 - 0.5));
+  const a = new Float32Array(src.length), b = new Float32Array(src.length), t = new Float32Array(src.length);
+  blurInto(src, w, h, r, t, a); blurInto(a, w, h, r, t, b); blurInto(b, w, h, r, t, a);
+  return a;
+}
+function nconv(val, wt, w, h, sigma) {
+  const n = val.length, vw = new Float32Array(n);
+  for (let i = 0; i < n; i++) vw[i] = val[i] * wt[i];
+  const A = gauss(vw, w, h, sigma), B = gauss(wt, w, h, sigma);
+  for (let i = 0; i < n; i++) A[i] = B[i] > 1e-5 ? A[i] / B[i] : NaN;
+  return A;
+}
+function resize(src, sw, sh, dw, dh) {
+  // bilinear
+  const out = new Float32Array(dw * dh), fx = sw / dw, fy = sh / dh;
+  for (let y = 0; y < dh; y++) {
+    let sy = (y + 0.5) * fy - 0.5; if (sy < 0) sy = 0; if (sy > sh - 1) sy = sh - 1;
+    const y0 = sy | 0, y1 = Math.min(sh - 1, y0 + 1), wy = sy - y0;
+    for (let x = 0; x < dw; x++) {
+      let sx = (x + 0.5) * fx - 0.5; if (sx < 0) sx = 0; if (sx > sw - 1) sx = sw - 1;
+      const x0 = sx | 0, x1 = Math.min(sw - 1, x0 + 1), wx = sx - x0;
+      const a = src[y0 * sw + x0], b = src[y0 * sw + x1], c = src[y1 * sw + x0], d = src[y1 * sw + x1];
+      out[y * dw + x] = (a * (1 - wx) + b * wx) * (1 - wy) + (c * (1 - wx) + d * wx) * wy;
+    }
+  }
+  return out;
+}
+function fillNaN(a, fallback) { for (let i = 0; i < a.length; i++) if (a[i] !== a[i]) a[i] = fallback; return a; }
+function shift(src, w, h, dx, dy) {
+  const out = new Float32Array(src.length); dx = Math.round(dx); dy = Math.round(dy);
+  for (let y = 0; y < h; y++) {
+    const sy = y - dy; if (sy < 0 || sy >= h) continue;
+    for (let x = 0; x < w; x++) { const sx = x - dx; if (sx >= 0 && sx < w) out[y * w + x] = src[sy * w + sx]; }
+  }
+  return out;
+}
+// Zusammenhängende Flächen: kleine Inseln entfernen, kleine Löcher füllen
+function cleanMask(m, w, h) {
+  const n = w * h, lab = new Int32Array(n).fill(-1), sizes = [], stack = new Int32Array(n);
+  const label = (fg) => {
+    const ids = []; let cur = 0;
+    for (let i = 0; i < n; i++) {
+      if (lab[i] !== -1 || (m[i] > 0.5) !== fg) continue;
+      let sp = 0, cnt = 0, border = false; stack[sp++] = i; lab[i] = cur;
+      while (sp) {
+        const p = stack[--sp]; cnt++;
+        const x = p % w, y = (p / w) | 0;
+        if (x === 0 || y === 0 || x === w - 1 || y === h - 1) border = true;
+        const nb = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1];
+        for (const q of nb) if (q >= 0 && lab[q] === -1 && (m[q] > 0.5) === fg) { lab[q] = cur; stack[sp++] = q; }
+      }
+      ids.push({ id: cur, cnt, border }); cur++;
+    }
+    return ids;
+  };
+  const fgs = label(true);
+  const keep = new Uint8Array(fgs.length);
+  const big = fgs.reduce((a, c) => Math.max(a, c.cnt), 0);
+  fgs.forEach((c) => { keep[c.id] = c.cnt >= big * 0.12 ? 1 : 0; });
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) out[i] = lab[i] >= 0 && m[i] > 0.5 ? (keep[lab[i]] ? m[i] : 0) : m[i];
+  // Weiche Ränder entfernter Inseln mit abtragen
+  const removed = new Float32Array(n);
+  for (let i = 0; i < n; i++) if (lab[i] >= 0 && m[i] > 0.5 && !keep[lab[i]]) removed[i] = 1;
+  const rb = gauss(removed, w, h, 2);
+  for (let i = 0; i < n; i++) if (rb[i] > 0.05 && out[i] <= 0.5) out[i] *= Math.max(0, 1 - rb[i] * 3);
+  // kleine Löcher
+  lab.fill(-1);
+  const bgs = label(false);
+  const hole = new Uint8Array(bgs.length);
+  bgs.forEach((c) => { hole[c.id] = !c.border && c.cnt < n * 0.0003 ? 1 : 0; });
+  for (let i = 0; i < n; i++) if (lab[i] >= 0 && hole[lab[i]]) out[i] = 1;
+  return out;
+}
+
+async function loadTex(name) {
+  if (tex[name]) return tex[name];
+  const r = await fetch(BASE + 'beton/' + name + '.jpg');
+  const bmp = await createImageBitmap(await r.blob());
+  tex[name] = bmp; return bmp;
+}
+
+// Ersatz-Erkennung über Farben, wenn die KI den Artikel nicht findet (Artikel geht über den Bildrand)
+function colorSeg(px, W, H, I, D) {
+  const sc = Math.min(1, 200 / Math.max(W, H)), w = Math.max(16, Math.round(W * sc)), h = Math.max(16, Math.round(H * sc)), n = w * h;
+  const ch = [0, 1, 2].map((c) => { const t = new Float32Array(W * H); for (let i = 0; i < t.length; i++) t[i] = px[i * 4 + c]; return resize(t, W, H, w, h); });
+  const F = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const r = ch[0][i], g = ch[1][i], b = ch[2][i], y = 0.299 * r + 0.587 * g + 0.114 * b;
+    F[i * 3] = y; F[i * 3 + 1] = (b - y) * 0.564 * 2.5; F[i * 3 + 2] = (r - y) * 0.713 * 2.5;
+  }
+  // k-means
+  const K = 6, C = new Float32Array(K * 3), lab = new Uint8Array(n);
+  const ord = Array.from({ length: n }, (_, i) => i).sort((p, q) => F[p * 3] - F[q * 3]);
+  for (let k = 0; k < K; k++) { const i = ord[Math.floor((k + 0.5) / K * n)]; C[k * 3] = F[i * 3]; C[k * 3 + 1] = F[i * 3 + 1]; C[k * 3 + 2] = F[i * 3 + 2]; }
+  for (let it = 0; it < 12; it++) {
+    const S = new Float64Array(K * 3), cnt = new Uint32Array(K);
+    for (let i = 0; i < n; i++) {
+      let best = 0, bd = Infinity;
+      for (let k = 0; k < K; k++) { const d0 = F[i * 3] - C[k * 3], d1 = F[i * 3 + 1] - C[k * 3 + 1], d2 = F[i * 3 + 2] - C[k * 3 + 2], d = d0 * d0 + d1 * d1 + d2 * d2; if (d < bd) { bd = d; best = k; } }
+      lab[i] = best; cnt[best]++; S[best * 3] += F[i * 3]; S[best * 3 + 1] += F[i * 3 + 1]; S[best * 3 + 2] += F[i * 3 + 2];
+    }
+    for (let k = 0; k < K; k++) if (cnt[k]) { C[k * 3] = S[k * 3] / cnt[k]; C[k * 3 + 1] = S[k * 3 + 1] / cnt[k]; C[k * 3 + 2] = S[k * 3 + 2] / cnt[k]; }
+  }
+  // Anteil jeder Farbe in der Mitte und am Rand
+  const pc = new Float32Array(K), pb = new Float32Array(K); let nc = 0, nb = 0;
+  const cen = new Uint8Array(n), bw = Math.max(2, Math.round(Math.min(w, h) * 0.06));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, ex = (x / w - 0.5) / 0.22, ey = (y / h - 0.55) / 0.22;
+    if (ex * ex + ey * ey < 1) { cen[i] = 1; pc[lab[i]]++; nc++; }
+    // Hintergrund-Probe: oberer Rand und seitliche Ränder in der oberen Hälfte (Artikel ragt meist unten aus dem Bild)
+    if (y < bw || ((x < bw || x >= w - bw) && y < h * 0.5)) { pb[lab[i]]++; nb++; }
+  }
+  const item = new Uint8Array(K); let any = false;
+  for (let k = 0; k < K; k++) { pc[k] /= nc; pb[k] /= nb; if (pc[k] >= 0.05 && pc[k] > pb[k] * 2.5 + 0.02) { item[k] = 1; any = true; } }
+  if (!any) return null;
+  const m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = item[lab[i]];
+  // Zusammenhängende Fläche, die die Mitte am meisten abdeckt
+  const comp = new Int32Array(n).fill(-1), st = []; let best = -1, bestC = 0, cid = 0;
+  for (let i0 = 0; i0 < n; i0++) {
+    if (!m[i0] || comp[i0] >= 0) continue;
+    let cc = 0; st.push(i0); comp[i0] = cid;
+    while (st.length) { const q = st.pop(); if (cen[q]) cc++; const x = q % w, y = (q / w) | 0;
+      for (const v of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, y > 0 ? q - w : -1, y < h - 1 ? q + w : -1]) if (v >= 0 && m[v] && comp[v] < 0) { comp[v] = cid; st.push(v); } }
+    if (cc > bestC) { bestC = cc; best = cid; } cid++;
+  }
+  if (best < 0) return null;
+  const sel = new Uint8Array(n); for (let i = 0; i < n; i++) sel[i] = comp[i] === best ? 1 : 0;
+  // Löcher füllen (alles, was nicht mit dem Rand verbunden ist)
+  const out = new Uint8Array(n);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!sel[i] && (x === 0 || y === 0 || x === w - 1 || y === h - 1) && !out[i]) { out[i] = 1; st.push(i);
+    while (st.length) { const q = st.pop(), qx = q % w, qy = (q / w) | 0;
+      for (const v of [qx > 0 ? q - 1 : -1, qx < w - 1 ? q + 1 : -1, qy > 0 ? q - w : -1, qy < h - 1 ? q + w : -1]) if (v >= 0 && !sel[v] && !out[v]) { out[v] = 1; st.push(v); } } } }
+  let fg = 0; const ms = new Float32Array(n); for (let i = 0; i < n; i++) { ms[i] = out[i] ? 0 : 1; fg += ms[i]; }
+  if (fg < n * 0.1 || fg > n * 0.95) return null;
+  // Auf volle Größe und Kanten am Bild ausrichten (Guided Filter)
+  const N = W * H, p = resize(gauss(ms, w, h, 0.7), w, h, W, H), r = Math.max(2, Math.round(D * 0.006));
+  const box = (x) => { const t = new Float32Array(N), o = new Float32Array(N); return blurInto(x, W, H, r, t, o); };
+  const II = new Float32Array(N), Ip = new Float32Array(N);
+  for (let i = 0; i < N; i++) { II[i] = I[i] * I[i]; Ip[i] = I[i] * p[i]; }
+  const mI = box(I), mp = box(p), mII = box(II), mIp = box(Ip), ga = new Float32Array(N), gb = new Float32Array(N);
+  for (let i = 0; i < N; i++) { const v = mII[i] - mI[i] * mI[i], c = mIp[i] - mI[i] * mp[i], k = c / (v + 2e-3); ga[i] = k; gb[i] = mp[i] - k * mI[i]; }
+  const ma = box(ga), mb = box(gb), res = new Float32Array(N);
+  for (let i = 0; i < N; i++) { let v = ma[i] * I[i] + mb[i]; v = (v - 0.3) / 0.4; res[i] = v < 0 ? 0 : v > 1 ? 1 : v; }
+  return res;
+}
+
+// Farb-Wachstum: Was dieselbe Farbe hat wie der sicher erkannte Artikel und daran hängt, gehört dazu
+// (z. B. weiße Hose auf hellem Boden, Detailfotos, bei denen die KI nur einen Teil erkennt)
+// Pinselstriche (Bildkoordinaten 0..1, Radius relativ zur Bildbreite) in eine Maske w×h malen
+function rasterStrokes(strokes, w, h, grow) {
+  const M = new Uint8Array(w * h);
+  for (const s of strokes) {
+    const R = Math.max(1, s.r * grow * w), pts = (s.pts || []).map(([x, y]) => [x * (w - 1), y * (h - 1)]);
+    const seg = pts.length > 1 ? pts.slice(1).map((q, k) => [pts[k], q]) : pts.map((q) => [q, q]);
+    for (const [[ax, ay], [bx, by]] of seg) {
+      const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - R)), x1 = Math.min(w - 1, Math.ceil(Math.max(ax, bx) + R));
+      const y0 = Math.max(0, Math.floor(Math.min(ay, by) - R)), y1 = Math.min(h - 1, Math.ceil(Math.max(ay, by) + R));
+      const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        let t = L ? ((x - ax) * dx + (y - ay) * dy) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const ex = x - ax - t * dx, ey = y - ay - t * dy; if (ex * ex + ey * ey <= R * R) M[y * w + x] = 1;
+      }
+    }
+  }
+  return M;
+}
+function growSeg(px, W, H, I, D, a, seeds, paint) {
+  const addS = (paint || []).filter((s) => s.m === 'add' && s.pts && s.pts.length);
+  if (addS.length) { seeds = [...(seeds || [])]; for (const s of addS) { const st = Math.max(1, Math.floor(s.pts.length / 6)); for (let k = 0; k < s.pts.length; k += st) seeds.push({ x: s.pts[k][0], y: s.pts[k][1], lim: true }); } seeds = seeds.slice(-80); }
+  const sc = Math.min(1, 220 / Math.max(W, H)), w = Math.max(16, Math.round(W * sc)), h = Math.max(16, Math.round(H * sc)), n = w * h;
+  const ch = [0, 1, 2].map((c) => { const t = new Float32Array(W * H); for (let i = 0; i < t.length; i++) t[i] = px[i * 4 + c]; return resize(t, W, H, w, h); });
+  const F = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const r = ch[0][i], g = ch[1][i], b = ch[2][i], y = 0.299 * r + 0.587 * g + 0.114 * b; F[i * 3] = y; F[i * 3 + 1] = (b - y) * 0.564 * 2.5; F[i * 3 + 2] = (r - y) * 0.713 * 2.5; }
+  const K = 8, C = new Float32Array(K * 3), lab = new Uint8Array(n);
+  const ord = Array.from({ length: n }, (_, i) => i).sort((p, q) => F[p * 3] - F[q * 3]);
+  for (let k = 0; k < K; k++) { const i = ord[Math.floor((k + 0.5) / K * n)]; C[k * 3] = F[i * 3]; C[k * 3 + 1] = F[i * 3 + 1]; C[k * 3 + 2] = F[i * 3 + 2]; }
+  for (let it = 0; it < 12; it++) {
+    const S = new Float64Array(K * 3), cnt = new Uint32Array(K);
+    for (let i = 0; i < n; i++) { let best = 0, bd = Infinity; for (let k = 0; k < K; k++) { const d0 = F[i * 3] - C[k * 3], d1 = F[i * 3 + 1] - C[k * 3 + 1], d2 = F[i * 3 + 2] - C[k * 3 + 2], d = d0 * d0 + d1 * d1 + d2 * d2; if (d < bd) { bd = d; best = k; } } lab[i] = best; cnt[best]++; S[best * 3] += F[i * 3]; S[best * 3 + 1] += F[i * 3 + 1]; S[best * 3 + 2] += F[i * 3 + 2]; }
+    for (let k = 0; k < K; k++) if (cnt[k]) { C[k * 3] = S[k * 3] / cnt[k]; C[k * 3 + 1] = S[k * 3 + 1] / cnt[k]; C[k * 3 + 2] = S[k * 3 + 2] / cnt[k]; }
+  }
+  const as = resize(a, W, H, w, h), near = gauss(as, w, h, Math.sqrt(n) * 0.03);
+  const fc = new Float32Array(K), bc = new Float32Array(K);
+  for (let i = 0; i < n; i++) { if (as[i] > 0.85) fc[lab[i]]++; else if (as[i] < 0.05 && near[i] < 0.05) bc[lab[i]]++; }
+  let nfg = 0; for (let i = 0; i < n; i++) if (as[i] > 0.5) nfg++;
+  if (nfg < n * 0.02 && !(seeds && seeds.length)) return null;
+  const item = new Uint8Array(K);
+  const tot = new Float32Array(K); for (let i = 0; i < n; i++) tot[lab[i]]++;
+  // Artikelfarbe: ein guter Teil dieser Farbe ist sicher Artikel (Bodenfarben liegen fast nie im Artikel)
+  for (let k = 0; k < K; k++) item[k] = fc[k] > 15 && fc[k] / tot[k] > 0.25 && bc[k] / tot[k] < 0.6 ? 1 : 0;
+  // Kante zwischen zwei Nachbarpunkten: nicht über deutliche Farbsprünge wachsen
+  const edgeOk = (q, v) => { const d0 = F[q * 3] - F[v * 3], d1 = F[q * 3 + 1] - F[v * 3 + 1], d2 = F[q * 3 + 2] - F[v * 3 + 2]; return d0 * d0 + d1 * d1 + d2 * d2 < 40 * 40; };
+  // vom sicheren Artikel aus durch Artikelfarben wachsen
+  const m = new Uint8Array(n), st = [];
+  for (let i = 0; i < n; i++) if (as[i] > 0.5) { m[i] = 1; st.push(i); }
+  while (st.length) { const q = st.pop(), x = q % w, y = (q / w) | 0;
+    for (const v of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, y > 0 ? q - w : -1, y < h - 1 ? q + w : -1]) if (v >= 0 && !m[v] && item[lab[v]] && edgeOk(q, v)) { m[v] = 1; st.push(v); } }
+  // Ist der Artikel komplett im Bild, darf das Wachstum den Bildrand nicht erreichen (sonst läuft es in den Boden)
+  let aiBorder = false;
+  for (let x = 0; x < w && !aiBorder; x++) if (as[x] > 0.5 || as[(h - 1) * w + x] > 0.5) aiBorder = true;
+  for (let y = 0; y < h && !aiBorder; y++) if (as[y * w] > 0.5 || as[y * w + w - 1] > 0.5) aiBorder = true;
+  if (!aiBorder) {
+    const seen = new Uint8Array(n);
+    for (let i0 = 0; i0 < n; i0++) {
+      if (!m[i0] || as[i0] > 0.5 || seen[i0]) continue;
+      const comp = [i0]; seen[i0] = 1; let border = false;
+      for (let k = 0; k < comp.length; k++) { const q = comp[k], x = q % w, y = (q / w) | 0; if (x === 0 || y === 0 || x === w - 1 || y === h - 1) border = true;
+        for (const v of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, y > 0 ? q - w : -1, y < h - 1 ? q + w : -1]) if (v >= 0 && m[v] && as[v] <= 0.5 && !seen[v]) { seen[v] = 1; comp.push(v); } }
+      if (border) for (const q of comp) m[q] = 0;
+    }
+  }
+  // Vom Nutzer ausgemalte Stellen gehören sicher zum Artikel
+  const lim = addS.length ? rasterStrokes(addS, w, h, 2.5) : null;
+  if (addS.length) { const pm = rasterStrokes(addS, w, h, 1); for (let i = 0; i < n; i++) if (pm[i]) m[i] = 1; }
+  // Vom Nutzer angetippte Stellen: ähnliche Farbe rund um den Punkt gehört zum Artikel
+  if (seeds && seeds.length) for (const sd of seeds) {
+    const sx = Math.max(0, Math.min(w - 1, Math.round(sd.x * (w - 1)))), sy = Math.max(0, Math.min(h - 1, Math.round(sd.y * (h - 1)))), s0 = sy * w + sx;
+    const comp = [s0]; m[s0] = 1; const seen = new Uint8Array(n); seen[s0] = 1;
+    for (let k = 0; k < comp.length; k++) { const q = comp[k], x = q % w, y = (q / w) | 0;
+      for (const v of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, y > 0 ? q - w : -1, y < h - 1 ? q + w : -1]) {
+        if (v < 0 || seen[v]) continue; seen[v] = 1; if (sd.lim && !lim[v]) continue;
+        const d0 = F[v * 3] - F[s0 * 3], d1 = F[v * 3 + 1] - F[s0 * 3 + 1], d2 = F[v * 3 + 2] - F[s0 * 3 + 2];
+        if (d0 * d0 + d1 * d1 + d2 * d2 < 34 * 34 && edgeOk(q, v)) { m[v] = 1; comp.push(v); } } }
+  }
+  // kleine Löcher schließen (Nähte, Schatten in Falten)
+  const out = new Uint8Array(n);
+  const flood = (i0) => { const comp = [i0]; out[i0] = 2; let border = false; for (let k = 0; k < comp.length; k++) { const q = comp[k], x = q % w, y = (q / w) | 0; if (x === 0 || y === 0 || x === w - 1 || y === h - 1) border = true;
+    for (const v of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, y > 0 ? q - w : -1, y < h - 1 ? q + w : -1]) if (v >= 0 && !m[v] && !out[v]) { out[v] = 2; comp.push(v); } } return { comp, border }; };
+  for (let i = 0; i < n; i++) if (!m[i] && !out[i]) { const r = flood(i); if (!r.border && r.comp.length < n * (seeds && seeds.length ? 0.03 : 0.004)) for (const q of r.comp) m[q] = 1; }
+  let added = 0; const ms = new Float32Array(n); for (let i = 0; i < n; i++) { ms[i] = m[i]; if (m[i] && as[i] <= 0.5) added++; }
+  const hasSeeds = !!(seeds && seeds.length);
+  if (added < n * 0.003 && !hasSeeds) return null;
+  if (added > nfg * 3 && !hasSeeds) return null;   // wächst in den Boden: lieber lassen
+  const N = W * H, p = resize(gauss(ms, w, h, 0.7), w, h, W, H), r = Math.max(2, Math.round(D * 0.006));
+  const box = (x) => { const t = new Float32Array(N), o = new Float32Array(N); return blurInto(x, W, H, r, t, o); };
+  const II = new Float32Array(N), Ip = new Float32Array(N);
+  for (let i = 0; i < N; i++) { II[i] = I[i] * I[i]; Ip[i] = I[i] * p[i]; }
+  const mI = box(I), mp = box(p), mII = box(II), mIp = box(Ip), ga = new Float32Array(N), gb = new Float32Array(N);
+  for (let i = 0; i < N; i++) { const v = mII[i] - mI[i] * mI[i], c = mIp[i] - mI[i] * mp[i], k = c / (v + 2e-3); ga[i] = k; gb[i] = mp[i] - k * mI[i]; }
+  const ma = box(ga), mb = box(gb), res = new Float32Array(N);
+  for (let i = 0; i < N; i++) { let v = ma[i] * I[i] + mb[i]; v = (v - 0.3) / 0.4; res[i] = v < 0 ? 0 : v > 1 ? 1 : v; }
+  return res;
+}
+
+/* ---------- Hauptablauf ---------- */
+async function run(blob, opts) {
+  const t0 = performance.now();
+  const bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+  const sc = Math.min(1, (opts.maxs || MAXS) / Math.max(bmp.width, bmp.height));
+  const W = Math.round(bmp.width * sc), H = Math.round(bmp.height * sc), N = W * H, D = Math.sqrt(N);
+  const cv = new OffscreenCanvas(W, H), cx = cv.getContext('2d', { willReadFrequently: true });
+  cx.drawImage(bmp, 0, 0, W, H);
+  const img = cx.getImageData(0, 0, W, H), px = img.data;
+
+  // 1) Maske: U2Net (was gehört dazu, auch die Hose) + ISNet (feine Kanten), mit Guided Filter verfeinert
+  const grab = (res) => { const c = new OffscreenCanvas(res, res), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, res, res); return x.getImageData(0, 0, res, res).data; };
+  const infer = async (sess, res, mean, std) => {
+    const d = grab(res), P = res * res, inp = new Float32Array(3 * P);
+    for (let i = 0; i < P; i++) for (let c = 0; c < 3; c++) inp[c * P + i] = (d[i * 4 + c] / 255 - mean[c]) / std[c];
+    const f = {}; f[sess.inputNames[0]] = new ort.Tensor('float32', inp, [1, 3, res, res]);
+    const r = await sess.run(f), o = r[sess.outputNames[0]].data;
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < P; i++) { if (o[i] < lo) lo = o[i]; if (o[i] > hi) hi = o[i]; }
+    const m = new Float32Array(P), k = 1 / (hi - lo + 1e-8);
+    for (let i = 0; i < P; i++) m[i] = (o[i] - lo) * k;
+    return m;
+  };
+  let cu = await infer(sessions.u2net, 320, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]);
+  cu = cleanMask(cu, 320, 320);
+  const ci = sessions.isnet ? await infer(sessions.isnet, 1024, [0.5, 0.5, 0.5], [1, 1, 1]) : null;
+  bmp.close();
+  const CU = resize(cu, 320, 320, W, H), CI = ci ? resize(ci, 1024, 1024, W, H) : CU;
+  const I = new Float32Array(N);
+  for (let i = 0; i < N; i++) I[i] = (px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2]) / 765;
+  const gr = Math.max(2, Math.round(D * 0.008));
+  const box = (x, r) => { const t = new Float32Array(N), o = new Float32Array(N); return blurInto(x, W, H, r, t, o); };
+  const II = new Float32Array(N), Ip = new Float32Array(N);
+  for (let i = 0; i < N; i++) { II[i] = I[i] * I[i]; Ip[i] = I[i] * CU[i]; }
+  const mI = box(I, gr), mp = box(CU, gr), mII = box(II, gr), mIp = box(Ip, gr);
+  const ga = new Float32Array(N), gb = new Float32Array(N);
+  for (let i = 0; i < N; i++) { const v = mII[i] - mI[i] * mI[i], c = mIp[i] - mI[i] * mp[i], k = c / (v + 1e-3); ga[i] = k; gb[i] = mp[i] - k * mI[i]; }
+  const ma = box(ga, gr), mb = box(gb, gr);
+  const bin = new Float32Array(N); for (let i = 0; i < N; i++) bin[i] = CU[i] > 0.5 ? 1 : 0;
+  const zone = box(bin, Math.round(D * 0.01)), core = box(bin, Math.round(D * 0.012));
+  // Bodenfarbe aus der Umgebung schätzen: Stellen, die wie Boden aussehen und laut ISNet Hintergrund sind, fliegen raus
+  const fw = Math.min(1, 300 / Math.max(W, H)), fw2 = Math.max(8, Math.round(W * fw)), fh2 = Math.max(8, Math.round(H * fw)), fd = Math.sqrt(fw2 * fh2);
+  const cuS = resize(CU, W, H, fw2, fh2), wS = new Float32Array(fw2 * fh2);
+  for (let i = 0; i < wS.length; i++) { const g = 1 - cuS[i]; wS[i] = g * g * g * g; }
+  const FL = [0, 1, 2].map((c) => { const ch = new Float32Array(N); for (let i = 0; i < N; i++) ch[i] = px[i * 4 + c]; return resize(fillNaN(nconv(resize(ch, W, H, fw2, fh2), wS, fw2, fh2, fd * 0.04), 128), fw2, fh2, W, H); });
+  const a = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    let g = ma[i] * I[i] + mb[i]; g = g < 0 ? 0 : g > 1 ? 1 : g;
+    const r0 = px[i * 4], g0 = px[i * 4 + 1], b0 = px[i * 4 + 2], s0 = r0 + g0 + b0 + 1, sF = FL[0][i] + FL[1][i] + FL[2][i] + 1;
+    const dr = r0 - FL[0][i], dg = g0 - FL[1][i], db = b0 - FL[2][i];
+    const dc = Math.abs(r0 / s0 - FL[0][i] / sF) + Math.abs(g0 / s0 - FL[1][i] / sF);
+    const flc = s0 > 90 && s0 < sF * 1.25 ? Math.exp(-(dc / 0.035) * (dc / 0.035)) : 0;
+    const fl = Math.max(Math.exp(-(dr * dr + dg * dg + db * db) / (2 * 24 * 24)), flc) * (1 - CI[i]);
+    let v = core[i] > 0.999 ? Math.max(CI[i], 1 - fl * 1.1) : Math.max(g * (1 - fl * 0.9), zone[i] > 0.001 ? CI[i] : 0);
+    v = (v - 0.15) / 0.7; a[i] = v < 0 ? 0 : v > 1 ? 1 : v;
+  }
+
+  // 1·) Artikel über Farbe vervollständigen
+  { const g = growSeg(px, W, H, I, D, a, opts.seeds, opts.paint); if (g) for (let i = 0; i < N; i++) if (g[i] > a[i]) a[i] = g[i]; }
+
+  // 1a) Kleine Einbuchtungen am Rand schließen (z. B. Lederpatch am Bund, Etiketten in Bodenfarbe)
+  {
+    const cs = Math.min(1, 480 / Math.max(W, H)), qw = Math.max(8, Math.round(W * cs)), qh = Math.max(8, Math.round(H * cs));
+    const am = resize(a, W, H, qw, qh), bn = new Float32Array(qw * qh);
+    for (let i = 0; i < bn.length; i++) bn[i] = am[i] > 0.5 ? 1 : 0;
+    const rr = Math.max(2, Math.round(Math.sqrt(qw * qh) * 0.03));
+    const t1 = new Float32Array(bn.length), o1 = new Float32Array(bn.length), t2 = new Float32Array(bn.length), o2 = new Float32Array(bn.length);
+    const dl = blurInto(bn, qw, qh, rr, t1, o1), dil = new Float32Array(bn.length);
+    for (let i = 0; i < bn.length; i++) dil[i] = dl[i] > 0.02 ? 1 : 0;
+    const er = blurInto(dil, qw, qh, rr, t2, o2), fill = new Float32Array(bn.length);
+    for (let i = 0; i < bn.length; i++) if (er[i] > 0.98 && !bn[i]) fill[i] = 1;
+    // Nur rechteckige Lücken (Patch, Etikett) füllen, keine Keile (z. B. zwischen den Hosenbeinen)
+    let nf = 0; const seen = new Uint8Array(bn.length), st = [];
+    for (let i0 = 0; i0 < bn.length; i0++) {
+      if (!fill[i0] || seen[i0]) continue;
+      const comp = []; st.push(i0); seen[i0] = 1;
+      let x0 = qw, x1 = 0, y0 = qh, y1 = 0;
+      while (st.length) {
+        const q = st.pop(); comp.push(q); const x = q % qw, y = (q / qw) | 0;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (const n of [x > 0 ? q - 1 : -1, x < qw - 1 ? q + 1 : -1, y > 0 ? q - qw : -1, y < qh - 1 ? q + qw : -1]) if (n >= 0 && fill[n] && !seen[n]) { seen[n] = 1; st.push(n); }
+      }
+      const box = (x1 - x0 + 1) * (y1 - y0 + 1);
+      if (comp.length < 6 || comp.length / box < 0.7) for (const q of comp) fill[q] = 0; else nf += comp.length;
+    }
+    if (nf) {
+      const F = gauss(resize(fill, qw, qh, W, H), W, H, D * 0.0015);
+      for (let i = 0; i < N; i++) if (F[i] > a[i]) a[i] = F[i] > 0.5 ? 1 : F[i] * 2;
+    }
+  }
+
+  // 1b) Prüfen, ob das Freistellen geklappt hat: Was als Boden gilt, muss einheitlich aussehen.
+  //     Sonst (helle Artikel, Nahaufnahmen) erst beide Masken vereinen, notfalls das Original behalten.
+  const cw = Math.max(8, Math.round(W * Math.min(1, 160 / Math.max(W, H)))), chh = Math.max(8, Math.round(H * Math.min(1, 160 / Math.max(W, H))));
+  const Ls = resize(I, W, H, cw, chh);
+  const bgCheck = (m) => {
+    const ms = resize(m, W, H, cw, chh), v = [];
+    // Nur der Boden direkt um den Artikel zählt: Wände, Türen und Möbel weiter weg sind egal
+    const near = gauss(ms, cw, chh, Math.sqrt(cw * chh) * 0.035);
+    let nb = 0;
+    for (let i = 0; i < ms.length; i++) if (ms[i] < 0.3) { nb++; if (near[i] > 0.03) v.push(Ls[i] * 255); }
+    if (nb < ms.length * 0.02 || v.length < 20) return { bad: 0, frac: nb / ms.length, med: 0 };
+    v.sort((x, y) => x - y); const med = v[v.length >> 1];
+    let o = 0; for (const x of v) if (Math.abs(x - med) > 38) o++;
+    return { bad: o / v.length, frac: nb / ms.length, med };
+  };
+  // Fehlerbild: Die KI hält nur ein Etikett o. Ä. für den Artikel, der Stoff drumherum würde zu Boden
+  const looksWrong = (c) => !opts.force && (c.frac > 0.94 || (c.frac > 0.88 && c.med > 185));
+  let chk = bgCheck(a);
+  if (looksWrong(chk)) {
+    const u = new Float32Array(N);
+    for (let i = 0; i < N; i++) { let v = (Math.max(CU[i], CI[i]) - 0.15) / 0.7; v = v < 0 ? 0 : v > 1 ? 1 : v; u[i] = Math.max(a[i], v); }
+    const c2 = bgCheck(u);
+    if (!looksWrong(c2)) { a.set(u); chk = c2; }
+    else {
+      // Angeschnittene Nahaufnahme: Artikel über Farben finden (was in der Bildmitte liegt, aber kaum am Rand)
+      const cs = colorSeg(px, W, H, I, D);
+      if (cs) a.set(cs);
+      else return { blob, ms: Math.round(performance.now() - t0), kept: true };
+    }
+  }
+
+  // 1c) Vom Nutzer weggemalte Stellen sind sicher Boden
+  { const del = (opts.paint || []).filter((s) => s.m === 'del' && s.pts && s.pts.length);
+    if (del.length) {
+      const qs = Math.min(1, 600 / Math.max(W, H)), qw = Math.max(8, Math.round(W * qs)), qh = Math.max(8, Math.round(H * qs));
+      const dm = rasterStrokes(del, qw, qh, 1), df = new Float32Array(qw * qh); for (let i = 0; i < df.length; i++) df[i] = dm[i];
+      const F = resize(gauss(df, qw, qh, Math.max(1, Math.sqrt(qw * qh) * 0.003)), qw, qh, W, H);
+      for (let i = 0; i < N; i++) if (F[i] > 0.02) a[i] *= Math.max(0, 1 - F[i] * 1.6);
+    } }
+
+  // 2) Kleine Arbeitsauflösung für Licht, Schatten und Bodenfarbe
+  const ss = Math.min(1, 600 / Math.max(W, H)), sw = Math.max(8, Math.round(W * ss)), sh = Math.max(8, Math.round(H * ss)), sn = sw * sh, sd = Math.sqrt(sn);
+  const R = new Float32Array(N), G = new Float32Array(N), B = new Float32Array(N);
+  for (let i = 0; i < N; i++) { R[i] = px[i * 4]; G[i] = px[i * 4 + 1]; B[i] = px[i * 4 + 2]; }
+  const as = resize(a, W, H, sw, sh), Rs = resize(R, W, H, sw, sh), Gs = resize(G, W, H, sw, sh), Bs = resize(B, W, H, sw, sh);
+  const near = gauss(as, sw, sh, sd * 0.02);
+  const wf = new Float32Array(sn), wb = new Float32Array(sn), lum = new Float32Array(sn);
+  for (let i = 0; i < sn; i++) {
+    const f = 1 - Math.min(1, near[i] * 1.6); wf[i] = f * f * (1 - as[i]);
+    const g = 1 - as[i]; wb[i] = g * g * g * g;
+    lum[i] = 0.299 * Rs[i] + 0.587 * Gs[i] + 0.114 * Bs[i];
+  }
+  // Wände/Türen (deutlich heller oder dunkler als der Boden) nicht als Boden zählen
+  { const v = []; for (let i = 0; i < sn; i += 3) if (wf[i] > 0.5) v.push(lum[i]); v.sort((x, y) => x - y);
+    const med = v.length ? v[v.length >> 1] : 128;
+    for (let i = 0; i < sn; i++) if (lum[i] > med * 1.45 || lum[i] < med * 0.55) wf[i] = 0; }
+  // Lichtverlauf des Originalbodens
+  let L = fillNaN(nconv(lum, wf, sw, sh, sd * 0.09), NaN);
+  let sum = 0, cnt = 0; for (let i = 0; i < sn; i++) if (L[i] === L[i]) { sum += L[i]; cnt++; }
+  const Lm = cnt ? sum / cnt : 1;
+  for (let i = 0; i < sn; i++) { let v = L[i] === L[i] ? L[i] / Lm : 1; v = 1 + (v - 1) * 0.45; L[i] = Math.min(1.1, Math.max(0.86, v)); }
+  // Lichtrichtung: Schatten fällt vom Hellen weg
+  let gx = 0, gy = 0;
+  for (let y = 1; y < sh - 1; y++) for (let x = 1; x < sw - 1; x++) { const i = y * sw + x; gx += L[i + 1] - L[i - 1]; gy += L[i + sw] - L[i - sw]; }
+  let gl = Math.hypot(gx, gy), dirx = 0, diry = 1;
+  if (gl > 1e-6) { dirx = -gx / gl; diry = -gy / gl; }
+  // Bodenfarbe direkt am Rand (für Kantenreinigung)
+  const Bf = [Rs, Gs, Bs].map((c) => fillNaN(nconv(c, wb, sw, sh, sd * 0.03), 128));
+  // Farbton im Inneren der Kleidung
+  const inner = gauss(as, sw, sh, sd * 0.012), wi = new Float32Array(sn);
+  for (let i = 0; i < sn; i++) { const v = Math.max(0, inner[i] - 0.5) * 2; wi[i] = v * v * v * v; }
+  const cbS = new Float32Array(sn), crS = new Float32Array(sn);
+  for (let i = 0; i < sn; i++) { const y = lum[i]; cbS[i] = (Bs[i] - y) * 0.564; crS[i] = (Rs[i] - y) * 0.713; }
+  const cbI = fillNaN(nconv(cbS, wi, sw, sh, sd * 0.04), 0), crI = fillNaN(nconv(crS, wi, sw, sh, sd * 0.04), 0);
+
+  // Schatten (mehrstufig)
+  const S = opts.schatten == null ? 1 : opts.schatten;
+  const contact = gauss(as, sw, sh, sd * 0.004);
+  const ao = gauss(as, sw, sh, sd * 0.016);
+  const dir = gauss(shift(as, sw, sh, dirx * sd * 0.012, diry * sd * 0.012), sw, sh, sd * 0.022);
+  const wide = gauss(as, sw, sh, sd * 0.06);
+  const shade = new Float32Array(sn);
+  for (let i = 0; i < sn; i++) {
+    const o = 0.5 * contact[i] + 0.35 * ao[i] + 0.4 * dir[i] + 0.25 * wide[i];
+    shade[i] = Math.max(0.3, 1 - S * 0.42 * o) * L[i];
+  }
+  // Hochskalieren
+  const shadeF = resize(shade, sw, sh, W, H);
+  const BfF = Bf.map((c) => resize(c, sw, sh, W, H));
+  const cbF = resize(cbI, sw, sh, W, H), crF = resize(crI, sw, sh, W, H);
+
+  // Randband innen (für Holz-Widerschein)
+  const inv = new Float32Array(N); for (let i = 0; i < N; i++) inv[i] = 1 - a[i];
+  const band = gauss(inv, W, H, D * 0.0035);
+
+  // Weißabgleich über graue/weiße Stoffstellen
+  let wr = 0, wg = 0, wbb = 0, wn = 0;
+  if (opts.neutral !== false) {
+    for (let i = 0; i < N; i += 3) {
+      if (a[i] < 0.97) continue;
+      const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2], y = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (y < 70) continue;
+      const cb = (b - y) * 0.564, cr = (r - y) * 0.713;
+      if (Math.abs(cb) > 14 || Math.abs(cr) > 14) continue;
+      wr += r; wg += g; wbb += b; wn++;
+    }
+  }
+  let kr = 1, kg = 1, kb = 1;
+  if (wn > N / 3 * 0.01) {
+    const mr = wr / wn, mg = wg / wn, mb = wbb / wn, my = (mr + mg + mb) / 3;
+    const lim = (v) => Math.min(1.12, Math.max(0.9, v));
+    kr = 1 + (lim(my / mr) - 1) * 0.7; kg = 1 + (lim(my / mg) - 1) * 0.7; kb = 1 + (lim(my / mb) - 1) * 0.7;
+  }
+
+  // 3) Beton vorbereiten
+  const T = await loadTex(opts.boden || 'hell');
+  const zoom = opts.nah ? 1.8 : 1;
+  const tc = new OffscreenCanvas(W, H), tx = tc.getContext('2d', { willReadFrequently: true });
+  const cover = Math.max(W / T.width, H / T.height) * zoom;
+  const tw = W / cover, th = H / cover;
+  tx.drawImage(T, (T.width - tw) / 2, (T.height - th) / 2, tw, th, 0, 0, W, H);
+  const tp = tx.getImageData(0, 0, W, H).data;
+
+  // 4) Zusammensetzen
+  const out = img.data;
+  for (let y = 0; y < H; y++) {
+    const vy = (y / H - 0.5) * 2;
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x, p = i * 4, al = a[i];
+      const vx = (x / W - 0.5) * 2;
+      const vig = 1 - 0.1 * (vx * vx + vy * vy);
+      const sh_ = shadeF[i] * vig * 0.96;
+      let br = tp[p] * sh_ * 1.02, bg = tp[p + 1] * sh_, bb = tp[p + 2] * sh_ * 0.975;
+      let r = px[p], g = px[p + 1], b = px[p + 2];
+      if (al > 0.002) {
+        // Vordergrundfarbe zurückrechnen (alten Boden aus Halbtransparenz entfernen)
+        if (al < 0.98) {
+          const k = 1 / Math.max(al, 0.3);
+          r = (r - (1 - al) * BfF[0][i]) * k + (1 - k) * 0 ; g = (g - (1 - al) * BfF[1][i]) * k; b = (b - (1 - al) * BfF[2][i]) * k;
+          if (al < 0.3) { const t = al / 0.3; r = r * t + px[p] * (1 - t); g = g * t + px[p + 1] * (1 - t); b = b * t + px[p + 2] * (1 - t); }
+        }
+        r *= kr; g *= kg; b *= kb;
+        // Holz-Widerschein am Rand: Farbton zum Inneren ziehen, Helligkeit behalten
+        const bd = Math.min(1, band[i] * 2.2);
+        if (bd > 0.02) {
+          const Y = 0.299 * r + 0.587 * g + 0.114 * b;
+          let cb = (b - Y) * 0.564, cr = (r - Y) * 0.713;
+          const warm = (cr - crF[i]) - (cb - cbF[i]);
+          if (warm > 0) {
+            const t = bd * 0.9;
+            cb += (cbF[i] - cb) * t; cr += (crF[i] - cr) * t;
+            r = Y + 1.403 * cr; b = Y + 1.773 * cb; g = Y - 0.344 * cb - 0.714 * cr;
+          }
+        }
+        r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
+      }
+      const n = (Math.random() + Math.random() + Math.random() - 1.5) * 2.2;
+      out[p] = r * al + br * (1 - al) + n;
+      out[p + 1] = g * al + bg * (1 - al) + n;
+      out[p + 2] = b * al + bb * (1 - al) + n;
+      out[p + 3] = 255;
+    }
+  }
+  cx.putImageData(img, 0, 0);
+  const result = await cv.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+  return { blob: result, ms: Math.round(performance.now() - t0) };
+}
+
+let queue = Promise.resolve();
+self.onmessage = (e) => {
+  const d = e.data;
+  if (d.type === 'init') {
+    BASE = d.base; if (d.lite) { LITE = true; TOTAL = MODELS.u2net.size; }
+    if (!loading) loading = init().catch((err) => { loading = null; post({ type: 'fatal', message: String(err && err.message || err) }); });
+    return;
+  }
+  if (d.type === 'run') {
+    queue = queue.then(async () => {
+      try {
+        if (loading) await loading;
+        if (!sessions) throw new Error('KI nicht geladen');
+        const r = await run(d.blob, d.opts || {});
+        post({ type: 'done', id: d.id, blob: r.blob, ms: r.ms, kept: !!r.kept });
+      } catch (err) { post({ type: 'error', id: d.id, message: String(err && err.message || err) }); }
+    });
+  }
+};

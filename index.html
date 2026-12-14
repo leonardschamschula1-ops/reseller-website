@@ -1,0 +1,1856 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<script src="firebase-config.js"></script>
+<script src="shim.js"></script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reseller-Dashboard</title>
+<meta name="claude:search" content="Persönliches Dashboard für Second-Hand-Wiederverkauf: Umsatz, Gewinn und Marge pro Monat, eine Artikelliste mit Einkauf, Verkauf und Lagerbestand sowie ein Foto-Tool, das den Boden auf Kleidungsfotos gegen Betonboden mit Schatten tauscht. Dunkles Design mit blauen Balken und weißen Zahlen, ähnlich einer Buchhaltungs-App für Reseller.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0d14;--ink:#fff;--mute:#8b95a8;--line:#1e2636;--soft:#121826;--card:#0f1522;--blue:#3b82f6;--blue2:#60a5fa;--mint:var(--blue);--mintink:var(--blue2);--accent:var(--blue);--onaccent:#fff;--bar2:rgba(96,165,250,.28);--red:#f87171}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;letter-spacing:-.01em}
+h2{font-size:22px;margin:0 0 14px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+pre,.scroll{overflow-x:auto}
+/* Kopf */
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:16px;min-height:64px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font:700 19px "Space Grotesk",sans-serif;text-decoration:none;color:var(--ink)}
+.logo i{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--blue);color:#fff;font-style:normal}
+nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav a{padding:10px 14px;border-radius:999px;text-decoration:none;color:var(--mute);font-weight:500;min-height:44px;display:flex;align-items:center}
+nav a[aria-current=page]{background:var(--blue);color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-weight:600;white-space:nowrap}
+.btn.pri{background:var(--accent);color:var(--onaccent);border-color:var(--accent)}
+.btn.mint{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn.small{min-height:36px;padding:0 12px;font-size:14px}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.danger{color:var(--red)}
+.btn:disabled{opacity:.45;cursor:default}
+/* Seitenleiste */
+body{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;overflow-y:auto;background:#0c1019;border-right:1px solid var(--line);padding:16px 12px 20px;display:flex;flex-direction:column;gap:10px}
+.side .logo{padding:2px 8px 6px}
+.side svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sq{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:0 10px;min-height:42px;background:var(--soft);color:var(--mute)}
+.sq input{flex:1;border:0;background:transparent;outline:0;font-size:15px;color:var(--ink);min-height:40px}
+.sq:focus-within{border-color:var(--blue)}
+.sq kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--mute)}
+.side nav{display:block;margin:0}
+.side details{border-bottom:1px solid var(--line);padding:6px 0 10px}
+.side summary{list-style:none;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--mute);padding:8px 8px 6px;cursor:pointer;user-select:none}
+.side summary::-webkit-details-marker{display:none}
+.side .chev{width:16px;height:16px}
+.side details:not([open]) .chev{rotate:-90deg}
+.side nav a,.side nav button{display:flex;align-items:center;gap:12px;width:100%;min-height:42px;padding:0 10px;border-radius:12px;border:1px solid transparent;background:transparent;color:#d5dbe7;text-decoration:none;font-weight:500;font-size:15px;text-align:left}
+.side nav a:hover,.side nav button:hover{background:var(--soft)}
+.side nav a[aria-current=page]{background:var(--soft);border-color:#34405a;color:#fff}
+.side nav a[aria-current=page] svg{color:var(--blue2)}
+.side nav span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side em{font-style:normal;font-size:12px;font-weight:600;color:#bfdbfe;background:#1e3a8a;border-radius:999px;padding:1px 8px}
+.side em:empty{display:none}
+.side em.w{background:#facc15;color:#1a1400;margin-left:-6px}
+.warn{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#facc15;color:#1a1400;font:800 13px/1 Inter,sans-serif;margin-left:6px;vertical-align:middle}
+.btn.warnb{background:#facc15;color:#1a1400;border-color:#facc15}
+.warnbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:rgba(250,204,21,.12);border:1px solid rgba(250,204,21,.45);color:#fde68a;border-radius:14px;padding:10px 14px;margin:18px 0 0}
+.warnbar .sp{flex:1}
+td .lk{color:var(--blue2);text-decoration:none;font-size:13px}
+td .lk:hover{text-decoration:underline}
+.side #addBtn{margin-top:auto;width:100%}
+@media(max-width:900px){body{display:block}.side{position:sticky;z-index:5;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:8px 12px;border-right:0;border-bottom:1px solid var(--line)}.side .sq,.side summary,.side .dl{display:none}.side nav{display:flex;flex-wrap:nowrap;flex:1 1 100%;order:3;overflow-x:auto;gap:2px;scrollbar-width:none}.side details{display:block;flex:none;border:0;padding:0;white-space:nowrap}.side nav a{display:inline-flex;width:auto;min-height:38px;font-size:14px;padding:0 10px;gap:6px}.side nav a svg{display:none}.side #addBtn{margin:0 0 0 auto;width:auto;min-height:40px}}
+/* Account-Analyse */
+.an{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:32px;padding:28px 0}
+.an .f{grid-template-columns:minmax(0,1fr)}
+.an h2{margin-bottom:6px}
+.an .shots{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.an .shots div{position:relative;width:74px;height:110px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.an .shots img{width:100%;height:100%;object-fit:cover}
+.an .shots button{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:14px;line-height:26px;padding:0}
+.an .drop{min-height:150px;margin:12px 0 0}
+.res{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 24px;min-height:240px}
+.res h3{font:700 18px "Space Grotesk",sans-serif;margin:18px 0 8px}
+.res h3:first-child{margin-top:0}
+.res p{margin:0 0 10px}
+.res ol,.res ul{margin:0 0 10px;padding-left:22px}
+.res li{margin-bottom:6px}
+@media(max-width:900px){.an{grid-template-columns:minmax(0,1fr)}}
+/* Abgleich */
+.ab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;padding:28px 0 8px}
+.ab .box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px}
+.ab h3{margin:0 0 6px;font:700 19px "Space Grotesk",sans-serif}
+.ab .drop{min-height:110px;margin:12px 0 0;padding:16px}
+.ab textarea{width:100%;min-height:110px;margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,sans-serif;resize:vertical}
+.vor{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin:16px 0 30px}
+.vor table td{vertical-align:middle}
+.vor select{min-height:38px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 8px;max-width:260px}
+.vor input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue)}
+.ab .shots{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ab .shots div{position:relative;width:74px;height:110px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.ab .shots img{width:100%;height:100%;object-fit:cover}
+.ab .shots button{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:14px;line-height:26px;padding:0}
+.tag2{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px}
+.t-sold{background:#14532d;color:#bbf7d0}.t-on{background:#1e3a8a;color:#bfdbfe}.t-gone{background:rgba(250,204,21,.18);color:#fde68a}
+@media(max-width:900px){.ab{grid-template-columns:minmax(0,1fr)}}
+.guide{margin:24px 0 0;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:0 22px}
+.guide summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;min-height:56px;font:700 17px "Space Grotesk",sans-serif}
+.guide summary::-webkit-details-marker{display:none}
+.guide summary .chev{margin-left:auto;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .15s}
+.guide[open] summary .chev{transform:rotate(180deg)}
+.guide ol{margin:0;padding:0 0 20px;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.guide ol>li{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.5;color:var(--mute)}
+.guide ol>li>b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+.guide li ul{margin:6px 0 0;padding-left:18px}
+.guide ul li{margin:3px 0}
+.guide .pi{display:inline-block;margin-top:8px;background:#fde68a;color:#3a2e05;border-radius:4px;padding:8px 10px;font:600 13px/1.45 "Comic Sans MS","Marker Felt",cursive;transform:rotate(-2deg);box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.card .zt.kp{background:#1e293b;color:#e2e8f0;right:10px;white-space:normal}
+.card .zt{position:absolute;left:10px;top:10px;background:#fde68a;color:#3a2e05;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px}
+@media(max-width:900px){.guide ol{grid-template-columns:minmax(0,1fr)}}
+.sg{display:inline-flex;align-items:center;gap:8px}
+.pb{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:6px;padding:2px 6px}
+.pb.std{background:#1e293b;color:#cbd5e1}.pb.pro{background:#1e3a8a;color:#bfdbfe}.pb.eli{background:linear-gradient(135deg,#a855f7,#3b82f6);color:#fff}
+.side em.soon{background:#2a2140;color:#d8b4fe}
+.plans{padding-top:34px;padding-bottom:60px}
+.plans .ph{text-align:center;max-width:620px;margin:0 auto 30px}
+.plans .ph h2{font:700 34px/1.15 "Space Grotesk",sans-serif;margin:0 0 10px}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch}
+.plan{position:relative;display:flex;flex-direction:column;gap:16px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px 24px}
+.plan.hot{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue),0 20px 50px rgba(59,130,246,.18)}
+.plan.elite{background:linear-gradient(180deg,rgba(168,85,247,.12),var(--card) 45%);border-color:#4c3a73}
+.plan .rib{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--blue);color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:4px 12px;white-space:nowrap}
+.plan h3{margin:0;font:700 22px "Space Grotesk",sans-serif;display:flex;align-items:center;gap:10px}
+.plan .pr{font:700 40px/1 "Space Grotesk",sans-serif}
+.plan .pr small{font:500 15px Inter,sans-serif;color:var(--mute)}
+.plan ul{list-style:none;margin:0;padding:0;display:grid;align-content:start;gap:10px;font-size:15px;flex:1}
+.plan li{display:flex;gap:10px;align-items:flex-start;color:#d5dbe7}
+.plan li::before{content:"";flex:none;width:18px;height:18px;margin-top:2px;border-radius:50%;background:rgba(59,130,246,.18) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2360a5fa' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center/12px no-repeat}
+.plan li.b{font-weight:600;color:#fff}
+.plan li.soon::after{content:"bald";margin-left:auto;font-size:11px;font-weight:700;background:#2a2140;color:#d8b4fe;border-radius:999px;padding:2px 8px}
+.plan .btn{width:100%}
+.snipe{max-width:560px;margin:60px auto;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:36px 28px}
+.snipe h2{font:700 28px "Space Grotesk",sans-serif;margin:12px 0 8px}
+@media(max-width:900px){.pgrid{grid-template-columns:minmax(0,1fr)}.plans .ph h2{font-size:28px}}
+#tbl td.mob{display:none}
+@media(max-width:600px){
+  #tbl tr[data-id]{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+  #tbl tr[data-id] td{display:none;padding:0;border:0}
+  #tbl tr[data-id] td::before{content:none}
+  #tbl tr[data-id] td:nth-child(2){display:block;min-width:0}
+  #tbl tr[data-id] td:nth-child(2) .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #tbl tr[data-id] td.mob{display:flex;align-items:center;gap:8px;justify-content:flex-end;white-space:nowrap}
+  #tbl td.mob b{font-size:16px}
+  #tbl td.mob em{font-style:normal;color:var(--mute);font-size:14px}
+  #tbl td.mob .chip{font-size:13px;padding:3px 8px}
+  #tbl td.mob .pill{font-size:12px}
+}
+/* KI-Coach */
+.coach{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;padding:24px 0 30px;align-items:start}
+.chat{background:var(--card);border:1px solid var(--line);border-radius:20px;display:flex;flex-direction:column;height:calc(100vh - 120px);min-height:460px}
+.chat .hd{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.chat .hd b{font:700 18px "Space Grotesk",sans-serif;white-space:nowrap}
+.chat .hd .sp{flex:1}
+.msgs{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:85%;border-radius:16px;padding:10px 14px;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.msg.u{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:6px;white-space:pre-wrap}
+.msg.a{align-self:flex-start;background:var(--soft);border:1px solid var(--line);border-bottom-left-radius:6px}
+.msg.a h3{font-size:16px;margin:8px 0 4px}.msg.a p{margin:4px 0}.msg.a ol,.msg.a ul{margin:4px 0;padding-left:20px}
+.msg .im{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.msg .im img{width:56px;height:56px;object-fit:cover;border-radius:8px}
+.msgs .hello{margin:auto;text-align:center;max-width:420px;color:var(--mute)}
+.msgs .hello b{display:block;color:var(--ink);font:700 22px "Space Grotesk",sans-serif;margin-bottom:6px}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.sugg button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer}
+.cin{border-top:1px solid var(--line);padding:12px;display:flex;gap:8px;align-items:flex-end}
+.cin textarea{flex:1;min-height:44px;max-height:160px;resize:none;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);padding:11px 14px;font:16px/1.4 Inter,sans-serif}
+.cin .ib{width:44px;height:44px;flex:none;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:20px;cursor:pointer}
+.cimgs{display:flex;gap:6px;padding:0 12px;flex-wrap:wrap}.cimgs img{width:48px;height:48px;object-fit:cover;border-radius:8px}
+.wis{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
+.wis h3{margin:0 0 4px;font:700 18px "Space Grotesk",sans-serif}
+.wis .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.wis input,.wis textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:9px 12px;font:14px/1.4 Inter,sans-serif;margin-top:8px}
+.wis textarea{min-height:80px;resize:vertical}
+.wl{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px;max-height:46vh;overflow:auto}
+.wl li{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+.wl li b{display:block;margin-bottom:2px}.wl li .note{font-size:12px}
+.wl li details summary{cursor:pointer;color:var(--blue2);font-size:13px}
+.wl li .x{float:right;border:0;background:none;color:var(--mute);cursor:pointer;font-size:16px}
+@media(max-width:900px){.coach{grid-template-columns:minmax(0,1fr)}.chat{height:calc(100vh - 160px)}}
+.th{flex:none;width:44px;height:56px;border-radius:8px;background:var(--soft) center/cover no-repeat;border:1px solid var(--line);display:inline-block}
+.th:empty{}
+.thumbrow{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.thumbrow .btn{flex:none}.thumbrow .th{width:60px;height:76px}
+#tbl td .nmw{display:flex;align-items:center;gap:10px;min-width:0}#tbl td .nmw>div{min-width:0}
+main{padding-bottom:80px}
+section[data-view]{display:none}
+section[data-view].on{display:block}
+/* Hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;padding:20px 20px 0;max-width:1280px;margin:0 auto}
+.hero .l{background:linear-gradient(160deg,#16274a 0%,#0e1628 100%);color:#fff;border:1px solid var(--line);border-radius:26px;padding:36px clamp(20px,4vw,56px) 40px;display:flex;flex-direction:column;gap:6px}
+.hero .r{padding:28px clamp(20px,3vw,36px) 24px;background:var(--card);border:1px solid var(--line);border-radius:26px}
+.mon{display:flex;align-items:center;gap:6px;font-weight:600}
+.mon button{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:transparent;color:#fff;font-size:18px}
+.hero .sub{color:#b9c3d6}
+.big{font:700 clamp(48px,7vw,84px)/1 "Space Grotesk",sans-serif;margin:18px 0 6px;letter-spacing:-.03em}
+.hero .sub{font-size:17px}
+.hero .hk{font-size:15px;font-weight:600;color:#b9c3d6;margin-top:14px}
+.hero .hk+.big{margin-top:4px}
+.big2{font:700 clamp(32px,4.2vw,48px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.02em;color:#93c5fd;margin-top:4px}
+.delta{display:inline-block;margin-top:10px;font-weight:600;font-size:15px;padding:4px 10px;border-radius:999px;background:rgba(96,165,250,.16);color:#bfdbfe;align-self:flex-start}
+.chart{display:flex;align-items:flex-end;gap:10px;height:220px;margin-top:16px;border-bottom:1px solid var(--line)}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;cursor:pointer;border-radius:8px}
+.col .bars{display:flex;align-items:flex-end;gap:3px;height:100%;width:100%;justify-content:center}
+.col .b1{width:42%;max-width:26px;background:var(--bar2);border-radius:4px 4px 0 0}
+.col .b2{width:42%;max-width:26px;background:var(--blue);border-radius:4px 4px 0 0}
+.col.sel .b2{background:var(--blue2);box-shadow:0 0 18px rgba(96,165,250,.45)}
+.col.sel .b1{background:rgba(96,165,250,.45)}
+.col span{font-size:13px;color:var(--mute);padding-bottom:6px}
+.col.sel span{color:var(--ink);font-weight:600}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--mute);margin-top:10px;flex-wrap:wrap}
+.legend b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+/* Kennzahlen */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:14px 20px 0;max-width:1280px;margin:0 auto}
+.kpi{padding:20px 22px;background:var(--card);border:1px solid var(--line);border-radius:22px}
+.kpi .k{font-size:14px;color:var(--mute)}
+.kpi .v{font:700 30px/1.15 "Space Grotesk",sans-serif;margin-top:4px}
+.kpi .h{font-size:14px;color:var(--mute);margin-top:2px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;padding:14px 0}
+.grid2>div,.zr{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:22px 24px}
+.grid2>div>h2:first-child,.zr h2{margin-top:0}
+.rows .row:last-child{border-bottom:0}
+.zr{margin:14px 0}
+.zrh{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.zrh h2{margin:0}
+.pills{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.pills button{border:0;background:transparent;color:var(--mute);font:600 14px Inter,sans-serif;padding:0 16px;min-height:36px;border-radius:999px;cursor:pointer}
+.pills button[aria-selected=true]{background:var(--blue);color:#fff}
+.zrt{background:var(--soft);border-radius:20px;padding:18px 20px}
+.zrt .v{font:700 clamp(36px,5vw,52px)/1.05 "Space Grotesk",sans-serif!important;margin:4px 0 6px!important;letter-spacing:-.02em}
+.zrt .k{font-size:15px!important;font-weight:600;color:var(--ink)!important}
+.grid2.one{grid-template-columns:minmax(0,1fr)}
+.grid2.one .total{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:900px){.grid2.one .total{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.zrt .k{font-size:13px;color:var(--mute)}.zrt .v{font:700 24px/1.2 "Space Grotesk",sans-serif;margin-top:2px}.zrt .h{font-size:13px;color:var(--mute)}
+.zrt .v.neg{color:#fca5a5}
+.zrc{display:flex;align-items:flex-end;gap:6px;height:170px;margin-top:18px;padding-bottom:4px}
+.zrc .c{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;cursor:pointer;border:0;background:transparent;padding:0;color:var(--mute);font:12px Inter,sans-serif}
+.zrc .c i{display:block;width:100%;max-width:34px;border-radius:8px;background:var(--bar2);min-height:3px}
+.zrc .c.pos i{background:linear-gradient(180deg,var(--blue2),#2563eb)}
+.zrc .c.neg i{background:rgba(239,68,68,.55)}
+.zrc .c.sel i{box-shadow:0 0 0 2px var(--ink)}
+.zrc .c.sel{color:var(--ink);font-weight:600}
+.zrc .c span{white-space:nowrap;overflow:hidden;max-width:100%}
+.zrd{margin-top:12px;background:var(--soft);border-radius:16px;padding:12px 16px;font-size:14px;color:var(--mute)}
+.zrd b{color:var(--ink)}
+.rows{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+.row .t{font-weight:500}
+.row .s{font-size:14px;color:var(--mute);grid-column:1}
+.row .n{grid-row:1/3;grid-column:2;font:700 18px "Space Grotesk",sans-serif;text-align:right}
+.hbar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;padding:7px 0;font-size:15px}
+.hbar .tr{height:12px;background:var(--soft);border-radius:6px;overflow:hidden}
+.hbar .tr div{height:100%;background:linear-gradient(90deg,#2563eb,var(--blue2));border-radius:6px}
+.hbar .vv{text-align:right;font-weight:600}
+.total{background:var(--soft);border-radius:20px;padding:18px 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+.total .v{font:700 26px "Space Grotesk",sans-serif}
+.total .k{font-size:14px;color:var(--mute)}
+.meter{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:8px 0 4px}
+.meter div{height:100%;background:var(--blue)}
+.note{font-size:14px;color:var(--mute)}
+/* Artikel */
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:22px 0 16px}
+.sortw{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.sortw select{min-height:44px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);padding:0 14px;font-size:15px;max-width:240px}
+@media(min-width:901px){.bar #impBtn,.bar #expBtn{display:none}}
+@media(max-width:900px){.sortw{flex:1 1 100%}.sortw select{flex:1;max-width:none}}
+.search{flex:1 1 240px;min-height:44px;border:1px solid var(--line);border-radius:999px;padding:0 18px;background:var(--bg);font-size:16px}
+.seg{display:flex;background:var(--soft);border-radius:999px;padding:4px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;min-height:36px;padding:0 14px;border-radius:999px;color:var(--mute);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;box-shadow:none}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-weight:500;color:var(--mute);text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
+th.r,td.r{text-align:right}
+td{padding:12px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--soft)}
+td .nm{font-weight:500}
+td .br{font-size:13px;color:var(--mute)}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
+.p-lager{background:var(--soft);color:var(--mute)}
+.p-online{background:#1e3a8a;color:#bfdbfe}
+.p-verkauft{background:#14532d;color:#bbf7d0}
+.chip{display:inline-block;padding:3px 9px;border-radius:7px;font-weight:600;white-space:nowrap}
+.foot{display:flex;gap:24px;flex-wrap:wrap;padding:14px 8px;font-size:15px;color:var(--mute)}
+.foot b{color:var(--ink)}
+.empty{padding:60px 20px;text-align:center;color:var(--mute)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack td.r{text-align:start}}
+/* Dialog */
+dialog{border:1px solid var(--line);border-radius:22px;padding:0;width:min(560px,calc(100vw - 24px));background:var(--bg);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:24px}
+.dlg h3{margin:0 0 16px;font-size:22px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 14px}
+.f label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--mute)}
+.f label.w{grid-column:1/-1}
+.f input,.f select,.f textarea{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--bg);font-size:16px;color:var(--ink)}
+.f textarea{min-height:70px;resize:vertical}
+.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+.acts .sp{flex:1}
+.hint{font-size:14px;color:var(--mute);margin-top:10px}
+/* Toast */
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1d2b4a;color:#fff;border:1px solid #2c4170;padding:10px 12px 10px 18px;border-radius:999px;display:none;gap:12px;align-items:center;z-index:20;max-width:calc(100vw - 24px)}
+.toast.on{display:flex}
+.toast button{background:transparent;border:0;color:#93c5fd;font-weight:600;min-height:36px;padding:0 10px}
+/* Fotos */
+.fhero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0;border-bottom:1px solid var(--line)}
+.drop{margin:28px 0 28px;border:2px dashed var(--line);border-radius:22px;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:30px;background:var(--soft);transition:border-color .15s}
+.drop.over{border-color:var(--blue)}
+.drop h2{margin:0;font-size:28px}
+.opts{padding:28px 0 28px 36px;display:flex;flex-direction:column;gap:22px}
+.opt .k{font-weight:600;margin-bottom:8px}
+.opt .seg{display:inline-flex}
+.sw{display:flex;gap:30px 10px;flex-wrap:wrap}
+.sw button{width:64px;height:64px;border-radius:14px;border:2px solid transparent;background-size:cover;background-position:center;position:relative}
+.sw button[aria-pressed=true]{border-color:var(--blue2)}
+.sw button span{position:absolute;left:-8px;right:-8px;bottom:-22px;font-size:12px;color:var(--mute);white-space:nowrap;text-align:center}
+.toggle{display:flex;gap:10px;align-items:center;min-height:44px}
+.toggle input{width:22px;height:22px;accent-color:var(--blue)}
+.prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}
+.prog div{height:100%;width:0;background:var(--blue);transition:width .2s}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;padding:28px 0}
+.card{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--card)}
+.card .im{position:relative;aspect-ratio:3/4;background:var(--soft);overflow:hidden;touch-action:none}
+.card .im img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.card .im .after{clip-path:inset(0 0 0 var(--cut,50%))}
+.card .im .line{position:absolute;top:0;bottom:0;left:var(--cut,50%);width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.2);display:none;pointer-events:none}
+.card .im .knob{position:absolute;top:50%;left:var(--cut,50%);width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 10px rgba(0,0,0,.35);display:none;cursor:ew-resize;touch-action:none;color:#0b0b0b;font:600 16px/44px Inter,sans-serif;padding:0}
+.card .im .knob:focus-visible{outline:3px solid var(--blue2);outline-offset:2px}
+.card.done .im .line,.card.done .im .knob{display:block}
+.card.fixing .im .line,.card.fixing .im .knob,.card.fixing .im .tag{display:none!important}
+.card.fixing .im .after{clip-path:none!important;opacity:0;pointer-events:none}
+.card.fixing.vres .im .after{opacity:1}
+.card.fixing .im{cursor:crosshair;outline:2px solid var(--blue2);outline-offset:-2px;touch-action:none}
+.card .im canvas.pc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.card .im .fixhint{position:absolute;left:8px;right:8px;top:8px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;line-height:1.35;padding:7px 9px;border-radius:8px;pointer-events:none}
+.card .fixbar{display:flex;flex-wrap:wrap;gap:6px;padding:10px 10px 0;align-items:center}
+.card .fixbar .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.card .fixbar .seg button{border:0;background:transparent;color:var(--ink);font:600 13px Inter,sans-serif;padding:7px 11px;cursor:pointer;min-height:34px}
+.card .fixbar .seg button.on{background:var(--blue2);color:#fff}
+.card .fixbar .seg button.on.del{background:#d0453c}
+.card .fixbar input[type=range]{width:90px;accent-color:var(--blue2)}
+.card.fixing .ft .nm{display:none}
+.card .fixbar label{font-size:12px;color:var(--mute);display:inline-flex;align-items:center;gap:6px}
+.card .im .tag{position:absolute;bottom:10px;font-size:12px;background:rgba(0,0,0,.6);color:#fff;padding:2px 8px;border-radius:999px;display:none;pointer-events:none}
+.card.done .im .tag{display:block}
+.card .st{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.72);color:#fff;font-size:13px;padding:4px 10px;border-radius:999px}
+.card .ft{display:flex;flex-wrap:wrap;gap:6px;padding:10px;align-items:center}
+.card .ft .nm{flex:1;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.desc{grid-column:1/-1;border:1px solid var(--line);border-radius:18px;padding:18px 20px;background:var(--soft)}
+.desc .hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.desc .hd b{font:700 18px "Space Grotesk",sans-serif}
+.desc textarea{width:100%;min-height:260px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;resize:vertical}
+.desc .acts{margin-top:10px;justify-content:flex-start}
+.desc .fld{margin-top:10px}
+.desc .fl{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:13px;color:var(--mute);font-weight:600}
+.desc .cpy{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:34px}
+.desc .cpy:hover{border-color:var(--blue2)}
+.desc .cpy.ok{background:#1f7a4a;border-color:#1f7a4a;color:#fff}
+.desc input.ti{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);color:var(--ink);font:600 15px Inter,system-ui,sans-serif}
+.gtools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding-top:24px}
+.gtools .sp{flex:1}
+@media(max-width:900px){.hero,.fhero{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px 12px 0}.hero{padding:12px 12px 0;gap:10px}.grid2>div,.zr{padding:18px 16px;border-radius:22px}.grid2{grid-template-columns:minmax(0,1fr)}.total{grid-template-columns:repeat(2,minmax(0,1fr))}.opts{padding:0 0 28px}}
+@media(max-width:600px){.top{padding:8px 0}nav{margin-left:0;width:100%;order:3}#addBtn{margin-left:auto;min-height:40px}nav a{flex:1;justify-content:center;padding:8px}.hbar{grid-template-columns:6.5em minmax(0,1fr) 4.8em}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<aside class="side">
+  <a class="logo" href="#uebersicht"><i>R</i>Reseller</a>
+  <label class="sq"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="sq" type="search" placeholder="Suchen" aria-label="Artikel suchen"><kbd>⌘ K</kbd></label>
+  <nav>
+    <details open><summary>Arbeitsbereich<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <a href="#uebersicht" data-nav="uebersicht"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Übersicht</span></a>
+    </details>
+    <details open><summary>Artikel<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <a href="#artikel" data-nav="artikel" data-f="alle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Alle Artikel</span><em data-c="alle"></em></a>
+      <a href="#artikel" data-nav="artikel" data-f="Auf Lager"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/></svg><span>Auf Lager</span><em data-c="Auf Lager"></em></a>
+      <a href="#artikel" data-nav="artikel" data-f="Online"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span>Online</span><em data-c="Online"></em></a>
+      <a href="#artikel" data-nav="artikel" data-f="Verkauft"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg><span>Verkauft</span><em data-c="Verkauft"></em><em class="w" id="warnCount" title="Verkaufspreis fehlt"></em></a>
+      <a href="#abgleich" data-nav="abgleich"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 0 1-13.7 5.6L4 15M4 20v-5h5"/></svg><span>Abgleichen</span></a>
+    </details>
+    <details open><summary><span class="sg">Studio <i class="pb pro">Pro</i></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <a href="#fotos" data-nav="fotos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>Fotos &amp; Beschreibung</span></a>
+      <a href="#analyse" data-nav="analyse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Account-Analyse</span></a>
+      <a href="#coach" data-nav="coach"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>KI-Coach</span></a>
+    </details>
+    <details open><summary><span class="sg">Bots <i class="pb eli">Elite</i></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <a href="#snipebot" data-nav="snipebot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span>Snipebot</span><em class="soon">Bald</em></a>
+    </details>
+    <details open><summary>Konto<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <a href="#plaene" data-nav="plaene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7v5c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V7z"/><path d="m9 12 2 2 4-4"/></svg><span>Pläne</span></a>
+    </details>
+    <details open class="dl"><summary>Daten<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <button type="button" data-act="imp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg><span>Importieren</span></button>
+      <button type="button" data-act="exp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg><span>Exportieren</span></button>
+    </details>
+  </nav>
+  <button class="btn pri" id="addBtn">+ Artikel</button>
+</aside>
+
+<main>
+<!-- ÜBERSICHT -->
+<section data-view="uebersicht">
+  <div class="hero">
+    <div class="l">
+      <div class="mon"><button id="mPrev" aria-label="Vormonat">‹</button><span id="mName">Monat</span><button id="mNext" aria-label="Nächster Monat">›</button></div>
+      <div class="hk">Umsatz</div>
+      <div class="big num" id="hRev">–</div>
+      <div class="hk">Gewinn</div>
+      <div class="big2 num" id="hProfit">–</div>
+    </div>
+    <div class="r">
+      <h2 id="chartTitle">Umsatz und Gewinn pro Monat</h2>
+      <div class="chart" id="chart"></div>
+      <div class="legend"><span><b style="background:var(--bar2)"></b>Umsatz</span><span><b style="background:var(--blue)"></b>Gewinn</span><span>Tippe auf einen Monat, um ihn oben zu sehen.</span></div>
+    </div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div class="wrap">
+    <div class="warnbar" id="warnBar" hidden><span class="warn" style="margin:0">!</span><span id="warnTxt"></span><span class="sp"></span><button class="btn small warnb" id="warnGo" type="button">Jetzt eintragen</button></div>
+    <div class="grid2">
+      <div>
+        <h2>Letzte Verkäufe</h2>
+        <div class="rows" id="best"></div>
+      </div>
+      <div>
+        <h2>Gewinn nach Marke</h2>
+        <div id="brands"></div>
+      </div>
+    </div>
+    <div class="zr" id="zr">
+      <div class="zrh"><h2>Gewinn pro Zeitraum</h2><div class="pills" id="zrTabs" role="tablist"><button data-zr="tag">Tag</button><button data-zr="woche">Woche</button><button data-zr="monat">Monat</button><button data-zr="jahr">Jahr</button></div></div>
+      <div class="zrt" id="zrTiles"></div>
+      <div class="zrc" id="zrChart"></div>
+    </div>
+    <div class="grid2 one" style="padding-top:0">
+      <div>
+        <h2 id="totTitle">Gesamt</h2>
+        <div class="total" id="tot"></div>
+        <div style="margin-top:22px">
+          <div style="font-weight:600">Meldegrenze der Plattformen (DAC7) <span id="dacYear"></span></div>
+          <div class="note" id="dacTxt"></div>
+          <div class="meter"><div id="dacBar" style="width:0"></div></div>
+          <div class="note">Ab 30 Verkäufen oder 2.000 € im Jahr melden Plattformen deine Verkäufe ans Finanzamt.</div>
+        </div>
+      </div>
+    </div>
+    <p class="note" id="loadNote"></p>
+  </div>
+</section>
+
+<!-- ARTIKEL -->
+<section data-view="artikel">
+  <div class="wrap">
+    <div class="bar">
+      <input class="search" id="q" type="search" placeholder="Suchen: Nr., Artikel, Marke …" aria-label="Suchen">
+      <div class="seg" id="seg">
+        <button data-f="alle" aria-pressed="true">Alle</button>
+        <button data-f="Auf Lager" aria-pressed="false">Auf Lager</button>
+        <button data-f="Online" aria-pressed="false">Online</button>
+        <button data-f="Verkauft" aria-pressed="false">Verkauft</button>
+      </div>
+      <label class="sortw"><span>Sortieren</span><select id="sortSel" aria-label="Sortieren">
+        <option value="nr:-1">Neueste zuerst</option>
+        <option value="nr:1">Älteste zuerst</option>
+        <option value="profit:-1">Meister Gewinn</option>
+        <option value="profit:1">Wenigster Gewinn</option>
+        <option value="unsold:-1">Noch nicht verkauft, am längsten liegend</option>
+        <option value="sellDate:-1">Zuletzt verkauft</option>
+        <option value="buyDate:-1">Einkaufsdatum, neu zuerst</option>
+        <option value="" hidden>Eigene Sortierung</option>
+      </select></label>
+      <button class="btn small" id="impBtn">Import</button>
+      <button class="btn small" id="expBtn">Export</button>
+      <input type="file" id="impFile" accept=".csv,.xlsx,.xls,.txt" hidden>
+    </div>
+    <div class="scroll">
+      <table class="stack" id="tbl">
+        <thead><tr>
+          <th data-s="nr">Nr.</th><th data-s="name">Artikel</th><th data-s="status">Status</th>
+          <th data-s="buy" class="r">Einkauf</th><th data-s="sell" class="r">Verkauf</th><th data-s="profit" class="r">Gewinn</th>
+          <th data-s="buyDate">Gekauft</th><th data-s="sellDate">Verkauft</th><th data-s="days" class="r">Tage</th><th></th>
+        </tr></thead>
+        <tbody id="tb"></tbody>
+      </table>
+    </div>
+    <div class="foot" id="foot"></div>
+  </div>
+</section>
+
+<!-- FOTOS -->
+<section data-view="fotos">
+  <div class="wrap">
+    <details class="guide" id="guide" open>
+      <summary>So bekommst du die beste Beschreibung<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <ol>
+        <li><b>1. Fotos vom Artikel</b>
+          <ul><li>Ganzer Artikel flach auf dem Boden, von oben</li><li>Rückseite und Nahaufnahmen von Logo oder Details</li><li>Das Etikett mit Marke und Größe, gut lesbar</li></ul></li>
+        <li><b>2. Post-it (optional)</b>
+          Schreib drauf, was die KI nicht sehen kann, und mach davon ein eigenes Foto:
+          <ul><li>Maße: Länge, Achsel zu Achsel, Ärmel (bei Hosen: Bund, Innenbein, Gesamtlänge)</li><li>Einkaufspreis und Versand beim Einkauf</li><li>Größe, falls kein Etikett dran ist</li></ul>
+          <span class="pi">L 68 · B 55 · Ä 62<br>EK 12 € + 4,50 € Versand</span></li>
+        <li><b>3. Alles auf einmal hochladen</b>
+          Alle Fotos von einem Artikel zusammen reinziehen, auch als ZIP. Daraus wird ein Artikel.
+          <ul><li>Die KI schreibt die Beschreibung mit Maßen</li><li>Einkauf und Versand landen in der Artikelliste</li><li>Der Post-it kommt nicht in die Beschreibung und nicht in den Download</li><li>Was fehlt, steht als __ da</li></ul></li>
+      </ol>
+    </details>
+    <div class="fhero">
+      <div>
+        <div class="drop" id="drop">
+          <h2>Fotos hier reinziehen</h2>
+          <div class="note">Alle Fotos von einem Artikel auf einmal, gern mit Post-it.<br>JPG, PNG oder ZIP. Der Boden wird gegen Beton mit Schatten getauscht.</div>
+          <button class="btn pri" id="pickBtn">Fotos auswählen</button>
+          <input type="file" id="pick" accept="image/*,.zip" multiple hidden>
+          <div class="note" id="kiState">Die Freistell-KI lädt beim ersten Mal einmalig (ca. 45–90 MB).</div>
+          <div class="prog" id="kiProg" style="width:min(320px,80%);display:none"><div></div></div>
+        </div>
+      </div>
+      <div class="opts">
+        <div class="opt">
+          <div class="k">Boden</div>
+          <div class="sw" id="boden">
+            <button data-v="hell" aria-pressed="true" aria-label="Beton hell"><span>Hell</span></button>
+            <button data-v="mittel" aria-pressed="false" aria-label="Beton mittel"><span>Mittel</span></button>
+            <button data-v="dunkel" aria-pressed="false" aria-label="Beton dunkel"><span>Dunkel</span></button>
+            <button data-v="hell2" aria-pressed="false" aria-label="Beton hell, mehr Struktur"><span>Hell rau</span></button>
+            <button data-v="mittel2" aria-pressed="false" aria-label="Beton mittel, mehr Struktur"><span>Mittel rau</span></button>
+            <button data-v="dunkel2" aria-pressed="false" aria-label="Beton dunkel, mehr Struktur"><span>Dunkel rau</span></button>
+          </div>
+        </div>
+        <div class="opt" style="margin-top:12px">
+          <div class="k">Schatten</div>
+          <div class="seg" id="schatten">
+            <button data-v="0.6" aria-pressed="false">Leicht</button>
+            <button data-v="1" aria-pressed="true">Normal</button>
+            <button data-v="1.5" aria-pressed="false">Kräftig</button>
+          </div>
+        </div>
+        <div class="opt">
+          <label class="toggle"><input type="checkbox" id="nah"> Nahaufnahme (gröbere Betonkörnung)</label>
+          <label class="toggle"><input type="checkbox" id="neutral" checked> Gelbstich entfernen</label>
+          <label class="toggle"><input type="checkbox" id="autoDesc" checked> Danach Beschreibung schreiben und Artikel anlegen</label>
+        </div>
+        <p class="note">Der Boden wird auf deinem Gerät getauscht. Nur für die Beschreibung schaut sich die KI die Fotos an. Neue Einstellungen gelten für neue Fotos, oder tippe bei einem Foto auf „Neu“.</p>
+      </div>
+    </div>
+    <div class="gtools" id="gtools" hidden>
+      <strong id="gCount"></strong><span class="sp"></span>
+      <button class="btn pri" id="genBtn" type="button" hidden>Generieren</button>
+      <button class="btn small ghost" id="clearBtn">Liste leeren</button>
+      <button class="btn small mint" id="zipBtn">Alle als ZIP laden</button>
+    </div>
+    <div class="gal" id="gal"></div>
+  </div>
+</section>
+<!-- ACCOUNT-ANALYSE -->
+<section data-view="analyse">
+  <div class="wrap">
+    <div class="an">
+      <div>
+        <h2>Account-Analyse</h2>
+        <p class="note">Mach Screenshots von deinem Profil und ein paar Artikeln (Fotos, Titel, Beschreibung, Favoriten) und zieh sie hier rein. Die KI sagt dir dann, was du verbessern kannst. Einen Link allein kann die App nicht öffnen, deshalb die Screenshots.</p>
+        <div class="f">
+          <label>Link zu deinem Profil (optional)<input id="anLink" type="url" placeholder="https://www.vinted.de/member/…"></label>
+        </div>
+        <div class="drop" id="anDrop">
+          <div class="note">Screenshots hier reinziehen</div>
+          <button class="btn small pri" id="anPick" type="button">Screenshots auswählen</button>
+          <input type="file" id="anFile" accept="image/*" multiple hidden>
+        </div>
+        <div class="shots" id="anShots"></div>
+        <div class="f" style="margin-top:14px">
+          <label>Text dazu (optional)<textarea id="anText" rows="4" placeholder="z. B. Bio, Titel und Beschreibungen reinkopieren, oder eine Frage"></textarea></label>
+        </div>
+        <label class="toggle"><input type="checkbox" id="anData" checked> Meine Zahlen aus der App mitschicken (Verkäufe, Marken, Lagerzeit)</label>
+        <div class="acts" style="justify-content:flex-start">
+          <button class="btn pri" id="anGo" type="button">Analysieren</button>
+          <button class="btn ghost" id="anStop" type="button" hidden>Stopp</button>
+        </div>
+        <p class="note" id="anNote"></p>
+      </div>
+      <div>
+        <div class="res" id="anRes"><p class="note">Hier erscheint die Analyse. Preise bewertet die KI nicht, die legst du selbst fest.</p></div>
+        <p class="note" id="anWhen"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ABGLEICH -->
+<section data-view="abgleich">
+  <div class="wrap">
+    <div class="ab">
+      <div class="box">
+        <h3>Verkäufe aus Gmail</h3>
+        <p class="note">Liest die Vinted-Mails „Deine Transaktion wurde abgeschlossen“. Daraus kommen Titel, Datum und der Betrag, den du für den Artikel bekommen hast. Die App liest nur, sie schreibt und löscht keine Mails.</p>
+        <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="gmGo" type="button">Gmail prüfen</button></div>
+        <p class="note" id="gmNote"></p>
+      </div>
+      <div class="box">
+        <h3>Profil abgleichen</h3>
+        <p class="note">Öffne dein Vinted-Profil, scroll bis ganz nach unten, markiere alles (Strg+A), kopier es (Strg+C) und füg es hier ein. Am Handy gehen auch Screenshots. Die KI erkennt, welche Artikel online sind.</p>
+        <textarea id="pfText" placeholder="Profilseite hier einfügen"></textarea>
+        <div class="drop" id="pfDrop"><div class="note">oder Screenshots hier reinziehen</div><button class="btn small" id="pfPick" type="button">Screenshots auswählen</button><input type="file" id="pfFile" accept="image/*" multiple hidden></div>
+        <div class="shots" id="pfShots"></div>
+        <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="pfGo" type="button">Abgleichen</button></div>
+        <p class="note" id="pfNote"></p>
+      </div>
+    </div>
+    <div class="vor" id="vor" hidden>
+      <h3 style="margin:0 0 4px;font:700 19px 'Space Grotesk',sans-serif">Vorschläge</h3>
+      <p class="note" id="vorNote"></p>
+      <div class="scroll"><table class="stack"><thead><tr><th></th><th>Gefunden</th><th>Was passiert</th><th>Artikel in der App</th></tr></thead><tbody id="vorTb"></tbody></table></div>
+      <div class="acts"><button class="btn ghost" id="vorNo" type="button">Verwerfen</button><button class="btn pri" id="vorGo" type="button">Ausgewählte übernehmen</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- PLAENE -->
+<section data-view="plaene">
+  <div class="wrap plans">
+    <div class="ph">
+      <h2>Wähl deinen Plan</h2>
+      <p class="note">Monatlich kündbar. Du kannst jederzeit wechseln.</p>
+    </div>
+    <div class="pgrid">
+      <div class="plan">
+        <h3>Standard <i class="pb std">Basis</i></h3>
+        <div class="pr">4,99 € <small>/ Monat</small></div>
+        <ul>
+          <li>Übersicht mit Umsatz, Gewinn und Monaten</li>
+          <li>Alle Artikel: Auf Lager, Online, Verkauft</li>
+          <li>Echter Gewinn mit Einkauf und Versand</li>
+          <li>Abgleichen mit Gmail und Profil</li>
+          <li>Import und Export</li>
+        </ul>
+        <button class="btn" type="button" data-plan="Standard">Standard wählen</button>
+      </div>
+      <div class="plan hot">
+        <span class="rib">Beliebt</span>
+        <h3>Pro <i class="pb pro">Pro</i></h3>
+        <div class="pr">9,99 € <small>/ Monat</small></div>
+        <ul>
+          <li class="b">Alles aus Standard</li>
+          <li>Studio: Beton-Hintergrund mit Schatten</li>
+          <li>Beschreibung automatisch mit Maßen und Hashtags</li>
+          <li>Post-it lesen: Einkauf und Versand direkt eingetragen</li>
+          <li>Account-Analyse</li>
+        </ul>
+        <button class="btn pri" type="button" data-plan="Pro">Pro wählen</button>
+      </div>
+      <div class="plan elite">
+        <h3>Elite <i class="pb eli">Elite</i></h3>
+        <div class="pr">19,99 € <small>/ Monat</small></div>
+        <ul>
+          <li class="b">Alles aus Pro</li>
+          <li class="soon">Snipebot</li>
+          <li>Neue Funktionen zuerst</li>
+        </ul>
+        <button class="btn" type="button" data-plan="Elite">Elite wählen</button>
+      </div>
+    </div>
+    <p class="note" style="text-align:center;margin-top:22px">Die Bezahlung ist noch nicht freigeschaltet.</p>
+  </div>
+</section>
+
+<!-- SNIPEBOT -->
+<section data-view="snipebot">
+  <div class="wrap">
+    <div class="snipe">
+      <i class="pb eli">Elite</i>
+      <h2>Snipebot</h2>
+      <p class="note">Kommt bald. Der Snipebot ist Teil des Elite-Plans.</p>
+      <div class="acts" style="justify-content:center"><a class="btn pri" href="#plaene">Pläne ansehen</a></div>
+    </div>
+  </div>
+</section>
+
+<!-- KI-COACH -->
+<section data-view="coach">
+  <div class="wrap">
+    <div class="coach">
+      <div class="chat">
+        <div class="hd"><b>KI-Coach</b><span class="note" id="coWis"></span><span class="sp"></span><button class="btn small ghost" id="coNew" type="button">Neuer Chat</button></div>
+        <div class="msgs" id="coMsgs" aria-live="polite"></div>
+        <div class="cimgs" id="coImgs"></div>
+        <form class="cin" id="coForm">
+          <button class="ib" type="button" id="coPick" aria-label="Screenshot anhängen" title="Screenshot anhängen">+</button>
+          <input type="file" id="coFile" accept="image/*" multiple hidden>
+          <textarea id="coIn" rows="1" placeholder="Frag mich alles zu Vinted-Reselling …" aria-label="Nachricht"></textarea>
+          <button class="btn pri" id="coSend" type="submit">Senden</button>
+          <button class="btn" id="coStop" type="button" hidden>Stopp</button>
+        </form>
+      </div>
+      <aside class="wis">
+        <h3>Wissen der KI</h3>
+        <p class="note">Hier bringst du der KI etwas bei. Alles, was hier steht, nutzt sie bei jeder Antwort.</p>
+        <div class="row"><button class="btn small pri" id="wVid" type="button">Video hinzufügen</button><button class="btn small" id="wTxt" type="button">Text hinzufügen</button></div>
+        <input type="file" id="wVidFile" accept="video/*" hidden>
+        <div id="wForm" hidden>
+          <input id="wTitel" placeholder="Titel, z. B. Tipps für mehr Aufrufe">
+          <textarea id="wText" placeholder="Was soll die KI wissen? Bei Videos: Was wird gesagt? (Die KI sieht nur Bilder aus dem Video, keinen Ton.)"></textarea>
+          <div class="row"><button class="btn small pri" id="wSave" type="button">Speichern</button><button class="btn small ghost" id="wCancel" type="button">Abbrechen</button></div>
+        </div>
+        <p class="note" id="wNote"></p>
+        <ul class="wl" id="wList"></ul>
+      </aside>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<dialog id="dlg" tabindex="-1"><form class="dlg" id="frm" method="dialog">
+  <h3 id="dlgTitle" tabindex="-1" autofocus style="outline:none">Artikel</h3>
+  <div class="f">
+    <label class="w">Artikel<input name="name" required placeholder="z. B. Zip-Hoodie grau, Gr. M"></label>
+    <label>Marke<input name="brand" list="brandList" placeholder="z. B. Hollister"></label>
+    <label>Status<select name="status"><option>Auf Lager</option><option>Online</option><option>Verkauft</option></select></label>
+    <label>Einkaufspreis (€)<input name="buy" inputmode="decimal" placeholder="0,00"></label>
+    <label>Versand beim Einkauf (€)<input name="buyShip" inputmode="decimal" placeholder="0,00"></label>
+    <label>Verkaufspreis (€)<input name="sell" inputmode="decimal" placeholder="leer = noch nicht verkauft"></label>
+    <label>Verkauft am<input name="sellDate" type="date"></label>
+    <label>Gekauft am<input name="buyDate" type="date"></label>
+    <label>Quelle<input name="source" placeholder="z. B. Flohmarkt, Vinted"></label>
+    <div class="w thumbrow"><span class="th" id="dlgThumb"></span><button class="btn small" type="button" id="thPick">Foto wählen</button><button class="btn small ghost" type="button" id="thDel">Foto entfernen</button><input type="file" id="thFile" accept="image/*" hidden></div>
+    <label class="w">Link zum Inserat<input name="url" type="url" inputmode="url" placeholder="https://www.vinted.de/items/…"></label>
+    <label class="w">Beschreibung<textarea name="desc" rows="5"></textarea></label>
+    <label class="w">Notizen<textarea name="notes"></textarea></label>
+  </div>
+  <div class="hint" id="dlgHint"></div>
+  <div class="acts">
+    <button type="button" class="btn danger ghost" id="delBtn">Löschen</button>
+    <span class="sp"></span>
+    <button type="button" class="btn" id="cancelBtn">Abbrechen</button>
+    <button type="submit" class="btn pri" id="saveBtn">Speichern</button>
+  </div>
+</form></dialog>
+
+<dialog id="sellDlg"><form class="dlg" id="sellFrm" method="dialog">
+  <h3 id="sellTitle">Verkauft</h3>
+  <div class="f">
+    <label>Verkaufspreis (€)<input name="sell" inputmode="decimal" required></label>
+    <label>Verkauft am<input name="sellDate" type="date" required></label>
+  </div>
+  <div class="hint" id="sellHint"></div>
+  <div class="acts"><button type="button" class="btn" id="sellCancel">Abbrechen</button><span class="sp"></span><button type="button" class="btn" id="sellLater">Verkauft, Preis später</button><button type="submit" class="btn pri">Als verkauft speichern</button></div>
+</form></dialog>
+
+<dialog id="impDlg"><div class="dlg">
+  <h3>Artikel importieren</h3>
+  <div id="impBody" class="note"></div>
+  <div class="acts"><button type="button" class="btn" id="impCancel">Abbrechen</button><button type="button" class="btn pri" id="impGo">Importieren</button></div>
+</div></dialog>
+
+<datalist id="brandList"></datalist>
+<div class="toast" id="toast"><span id="toastTxt"></span><button id="toastBtn" hidden>Rückgängig</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+/* ---------- Grundlagen ---------- */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const eur = (n) => n == null || isNaN(n) ? '–' : n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+const eur0 = (n) => n == null || isNaN(n) ? '–' : n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+const pct = (n) => n == null || !isFinite(n) ? '–' : Math.round(n * 100) + ' %';
+const pad = (n) => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const dmy = (s) => s ? s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(2, 4) : '';
+const ym = (s) => s ? s.slice(0, 7) : '';
+const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const MS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+const monLabel = (k, short) => { const [y, m] = k.split('-').map(Number); return short ? MS[m - 1] : MONTHS[m - 1] + ' ' + y; };
+const addMon = (k, d) => { let [y, m] = k.split('-').map(Number); m += d; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return y + '-' + pad(m); };
+const num = (v) => { if (v == null) return null; const s = String(v).replace(/€/g, '').replace(/\s/g, '').trim(); if (!s) return null; const t = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s; const n = parseFloat(t); return isNaN(n) ? null : Math.round(n * 100) / 100; };
+const daysBetween = (a, b) => (a && b) ? Math.round((Date.parse(b) - Date.parse(a)) / 864e5) : null;
+// Einkauf gesamt = Einkaufspreis + Versand beim Einkauf
+const costOf = (it) => it.buy == null && it.buyShip == null ? null : Math.round(((it.buy || 0) + (it.buyShip || 0)) * 100) / 100;
+// Verkauft, aber Preis fehlt noch -> gelbes Ausrufezeichen
+const needsPrice = (it) => it.status === 'Verkauft' && it.sell == null;
+const inStock = (it) => it.sell == null && it.status !== 'Verkauft';
+const profitOf = (it) => it.sell != null ? Math.round((it.sell - (costOf(it) || 0)) * 100) / 100 : null;
+// Gewinnfarben wie in der Tabelle
+const pColor = (p) => p == null ? '' : 'color:#fff;background:' + (p < 0 ? 'rgba(239,68,68,.35)' : p < 5 ? 'rgba(245,158,11,.30)' : p < 10 ? 'rgba(234,179,8,.24)' : p < 15 ? 'rgba(132,204,22,.22)' : p < 25 ? 'rgba(34,197,94,.28)' : p < 40 ? 'rgba(34,197,94,.42)' : 'rgba(22,163,74,.7)');
+
+let items = [], db = null, col = null, ready = false, month = today().slice(0, 7);
+let sortKey = 'nr', sortDir = -1, filter = 'alle';
+try { const v = localStorage.getItem('sortSel'); if (v) { const [k, d] = v.split(':'); sortKey = k; sortDir = +d || -1; } } catch (e) {}
+
+function toast(msg, undo) {
+  const t = $('#toast'); $('#toastTxt').textContent = msg; const b = $('#toastBtn');
+  b.hidden = !undo; b.onclick = () => { t.classList.remove('on'); undo && undo(); };
+  t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), undo ? 7000 : 3500);
+}
+
+/* ---------- Ansichten ---------- */
+const VIEWS = ['uebersicht', 'artikel', 'fotos', 'analyse', 'abgleich', 'plaene', 'snipebot', 'coach'];
+function markNav() {
+  const h = location.hash.slice(1), v = VIEWS.includes(h) ? h : 'uebersicht';
+  $$('.side nav a').forEach((a) => { const on = a.dataset.nav === v && (!a.dataset.f || a.dataset.f === filter); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
+function route() {
+  const h = location.hash.slice(1), v = VIEWS.includes(h) ? h : 'uebersicht';
+  $$('section[data-view]').forEach((s) => s.classList.toggle('on', s.dataset.view === v));
+  markNav();
+  if (v === 'fotos') ensureWorker();
+}
+addEventListener('hashchange', route);
+
+/* ---------- Rechnen ---------- */
+function stats() {
+  const sold = items.filter((i) => i.sell != null);
+  const byMon = {};
+  const bump = (k) => byMon[k] || (byMon[k] = { rev: 0, profit: 0, n: 0, buy: 0, nb: 0, cost: 0 });
+  for (const i of items) {
+    if (i.buyDate) { const m = bump(ym(i.buyDate)); m.buy += costOf(i) || 0; m.nb++; }
+    if (i.sell != null && i.sellDate) { const m = bump(ym(i.sellDate)); m.rev += i.sell; m.profit += profitOf(i) || 0; m.cost += costOf(i) || 0; m.n++; }
+  }
+  return { sold, byMon };
+}
+
+function renderDash() {
+  const np = items.filter(needsPrice);
+  $('#warnBar').hidden = !np.length;
+  $('#warnTxt').textContent = np.length === 1 ? `Nr. ${np[0].nr} ist verkauft, aber der Verkaufspreis fehlt noch.` : `${np.length} verkaufte Artikel haben noch keinen Verkaufspreis.`;
+  const { sold, byMon } = stats();
+  const cur = byMon[month] || { rev: 0, profit: 0, n: 0, buy: 0, nb: 0, cost: 0 };
+  const prev = byMon[addMon(month, -1)];
+  $('#mName').textContent = monLabel(month);
+  $('#hRev').textContent = eur(cur.rev);
+  $('#hProfit').textContent = eur(cur.profit);
+
+  // Diagramm: letzte 8 Monate bis zum späteren von (heute, gewählter Monat)
+  const keys = Object.keys(byMon).sort();
+  let end = [today().slice(0, 7), month].sort()[1];
+  let start = addMon(end, -7);
+  if (keys.length && keys[0] > start) start = [keys[0], addMon(end, -3)].sort()[0];
+  const ms = []; for (let k = start; k <= end; k = addMon(k, 1)) ms.push(k);
+  const max = Math.max(1, ...ms.map((k) => (byMon[k] || {}).rev || 0));
+  $('#chart').innerHTML = ms.map((k) => { const m = byMon[k] || { rev: 0, profit: 0 }; return `<div class="col${k === month ? ' sel' : ''}" data-m="${k}" title="${esc(monLabel(k))}: Umsatz ${esc(eur(m.rev))}, Gewinn ${esc(eur(m.profit))}"><div class="bars"><div class="b1" style="height:${(m.rev / max) * 100}%"></div><div class="b2" style="height:${(Math.max(0, m.profit) / max) * 100}%"></div></div><span>${esc(monLabel(k, true))}</span></div>`; }).join('');
+
+  // Kennzahlen (Monat)
+  const stock = items.filter(inStock);
+  const stockVal = stock.reduce((s, i) => s + (costOf(i) || 0), 0);
+  const dl = sold.map((i) => daysBetween(i.buyDate, i.sellDate)).filter((x) => x != null && x >= 0);
+  const recent = sold.filter((i) => i.sellDate && ym(i.sellDate) === month).map((i) => daysBetween(i.buyDate, i.sellDate)).filter((x) => x != null && x >= 0);
+  const avg = (a) => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null;
+  const K = [
+    ['Verkäufe ' + MONTHS[+month.slice(5) - 1], String(cur.n), (cur.rev ? pct(cur.profit / cur.rev) : '–') + ' Marge'],
+    ['Eingekauft ' + MONTHS[+month.slice(5) - 1], eur(cur.buy), cur.nb + ' Teile'],
+    ['Auf Lager', String(stock.length), eur(stockVal) + ' gebunden'],
+    ['Ø Tage bis Verkauf', avg(recent) != null ? String(avg(recent)) : (avg(dl) != null ? String(avg(dl)) : '–'), avg(recent) != null ? 'in diesem Monat' : 'über alle Verkäufe'],
+  ];
+  $('#kpis').innerHTML = K.map(([k, v, h]) => `<div class="kpi"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="h">${esc(h)}</div></div>`).join('');
+
+  // Letzte Verkäufe
+  const best = sold.slice().sort((a, b) => String(b.sellDate || '').localeCompare(String(a.sellDate || '')) || (+b.nr || 0) - (+a.nr || 0)).slice(0, 6);
+  $('#best').innerHTML = best.length ? best.map((i) => `<div class="row" data-id="${esc(i.id)}"><div class="t">${esc(i.brand ? i.brand + ' · ' : '')}${esc(i.name)}</div><div class="s">${esc(dmy(i.sellDate))} · Nr. ${esc(i.nr)} · ${esc(eur(costOf(i)))} → ${esc(eur(i.sell))}</div><div class="n"><span class="chip" style="${pColor(profitOf(i))}">${profitOf(i) > 0 ? '+' : ''}${esc(eur(profitOf(i)))}</span></div></div>`).join('') : '<p class="note">Noch keine Verkäufe.</p>';
+
+  // Marken
+  const br = {};
+  for (const i of sold) { const b = (i.brand || 'Ohne Marke').trim(); (br[b] || (br[b] = { p: 0, n: 0 })); br[b].p += profitOf(i) || 0; br[b].n++; }
+  const bl = Object.entries(br).sort((a, b) => b[1].p - a[1].p).slice(0, 7), bmax = Math.max(1, ...bl.map((x) => x[1].p));
+  $('#brands').innerHTML = bl.length ? bl.map(([b, v]) => `<div class="hbar"><div title="${esc(b)}">${esc(b)} <span class="note">(${v.n})</span></div><div class="tr"><div style="width:${Math.max(2, v.p / bmax * 100)}%"></div></div><div class="vv">${esc(eur0(v.p))}</div></div>`).join('') : '<p class="note">Noch keine Verkäufe.</p>';
+
+  renderZr(sold);
+
+  // Gesamt
+  const rev = sold.reduce((s, i) => s + i.sell, 0), pr = sold.reduce((s, i) => s + (profitOf(i) || 0), 0), cost = sold.reduce((s, i) => s + (costOf(i) || 0), 0);
+  $('#tot').innerHTML = [['Umsatz', eur(rev)], ['Gewinn', eur(pr)], ['Marge', pct(rev ? pr / rev : null)], ['Plus auf Einkauf', pct(cost ? pr / cost : null)]].map(([k, v]) => `<div><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('');
+  $('#totTitle').textContent = `Gesamt · ${sold.length} Verkäufe`;
+
+  // DAC7
+  const y = month.slice(0, 4), ys = sold.filter((i) => i.sellDate && i.sellDate.startsWith(y));
+  const yn = ys.length, yr = ys.reduce((s, i) => s + i.sell, 0);
+  $('#dacYear').textContent = y;
+  $('#dacTxt').textContent = `${yn} von 30 Verkäufen · ${eur0(yr)} von 2.000 €`;
+  $('#dacBar').style.width = Math.min(100, Math.max(yn / 30, yr / 2000) * 100) + '%';
+}
+
+/* ---------- Gewinn pro Zeitraum ---------- */
+let zrMode = localStorage.getItem('zrMode') || 'tag', zrSel = null;
+const dOf = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const isoD = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const monday = (d) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+const kw = (d) => { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3 - ((d.getDay() + 6) % 7)); const j = new Date(t.getFullYear(), 0, 4); return 1 + Math.round(((t - j) / 864e5 - 3 + ((j.getDay() + 6) % 7)) / 7); };
+const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+function zrKey(mode, s) { const d = dOf(s); return mode === 'tag' ? s : mode === 'woche' ? isoD(monday(d)) : mode === 'monat' ? s.slice(0, 7) : s.slice(0, 4); }
+function zrPeriods(mode, sold) {
+  const now = new Date(), out = [], sm = matchMedia('(max-width:600px)').matches;
+  if (mode === 'tag') for (let k = sm ? 6 : 13; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - k); out.push({ key: isoD(d), lab: k === 0 ? 'Heute' : sm ? WT[d.getDay()] : WT[d.getDay()] + ' ' + d.getDate() + '.', full: k === 0 ? 'Heute' : k === 1 ? 'Gestern' : WT[d.getDay()] + ', ' + dmy(isoD(d)) }); }
+  else if (mode === 'woche') { const m0 = monday(now); for (let k = sm ? 6 : 11; k >= 0; k--) { const d = new Date(m0.getFullYear(), m0.getMonth(), m0.getDate() - 7 * k), e = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 6); out.push({ key: isoD(d), lab: (sm ? '' : 'KW ') + kw(d), full: (k === 0 ? 'Diese Woche' : k === 1 ? 'Letzte Woche' : 'KW ' + kw(d)) + ' (' + dmy(isoD(d)).slice(0, 5) + '–' + dmy(isoD(e)).slice(0, 5) + ')' }); } }
+  else if (mode === 'monat') { const c = today().slice(0, 7); for (let k = sm ? 6 : 11; k >= 0; k--) { const m = addMon(c, -k); out.push({ key: m, lab: monLabel(m, true), full: monLabel(m) }); } }
+  else { const ys = sold.map((i) => +i.sellDate.slice(0, 4)), y1 = now.getFullYear(), y0 = Math.min(y1, ...ys); for (let y = Math.max(y0, y1 - (sm ? 4 : 7)); y <= y1; y++) out.push({ key: String(y), lab: String(y), full: 'Jahr ' + y }); }
+  return out;
+}
+function renderZr(sold) {
+  sold = sold.filter((i) => i.sellDate && /^\d{4}-\d{2}-\d{2}/.test(i.sellDate));
+  document.querySelectorAll('#zrTabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.zr === zrMode));
+  const per = zrPeriods(zrMode, sold), agg = {};
+  for (const i of sold) { const k = zrKey(zrMode, i.sellDate.slice(0, 10)); const a = agg[k] || (agg[k] = { p: 0, r: 0, n: 0 }); a.p += profitOf(i) || 0; a.r += i.sell; a.n++; }
+  if (!zrSel || !per.some((x) => x.key === zrSel)) zrSel = per[per.length - 1].key;
+  const max = Math.max(1, ...per.map((x) => Math.abs((agg[x.key] || {}).p || 0)));
+  $('#zrChart').innerHTML = per.map((x) => { const a = agg[x.key] || { p: 0 }; return `<button class="c ${a.p > 0 ? 'pos' : a.p < 0 ? 'neg' : ''}${x.key === zrSel ? ' sel' : ''}" data-zk="${esc(x.key)}" title="${esc(x.full)}: ${esc(eur(a.p))}"><i style="height:${Math.abs(a.p) / max * 82}%"></i><span>${esc(x.lab)}</span></button>`; }).join('');
+  const sx = per.find((x) => x.key === zrSel), a = agg[zrSel] || { p: 0, r: 0, n: 0 };
+  const cur = zrSel === per[per.length - 1].key;
+  const nDays = zrMode === 'tag' ? 1 : zrMode === 'woche' ? (cur ? (new Date().getDay() + 6) % 7 + 1 : 7) : zrMode === 'monat' ? (cur ? new Date().getDate() : new Date(+zrSel.slice(0, 4), +zrSel.slice(5, 7), 0).getDate()) : (cur ? Math.round((new Date() - new Date(new Date().getFullYear(), 0, 1)) / 864e5) + 1 : 365);
+  $('#zrTiles').innerHTML = `<div class="k">${esc(sx.full)}</div><div class="v${a.p < 0 ? ' neg' : ''}">${esc(eur(a.p))}</div><div class="h">Gewinn aus ${a.n} ${a.n === 1 ? 'Verkauf' : 'Verkäufen'} · Umsatz ${esc(eur(a.r))}${a.n ? ' · Ø ' + esc(eur(a.p / a.n)) + ' pro Teil' : ''}${a.n && nDays > 1 ? ' · Ø ' + esc(eur(a.p / nDays)) + ' pro Tag' : ''}</div>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#zrTabs button'); if (b) { zrMode = b.dataset.zr; zrSel = null; localStorage.setItem('zrMode', zrMode); renderZr(stats().sold); return; }
+  const c = e.target.closest('#zrChart .c'); if (c) { zrSel = c.dataset.zk; renderZr(stats().sold); }
+});
+
+/* ---------- Artikelliste ---------- */
+function filtered() {
+  const q = $('#q').value.trim().toLowerCase();
+  let l = items.filter((i) => filter === 'alle' || i.status === filter);
+  if (q) l = l.filter((i) => (String(i.nr) === q.replace(/^nr\.?\s*/, '')) || [i.name, i.brand, i.source, i.notes, 'nr ' + i.nr].join(' ').toLowerCase().includes(q));
+  const val = (i) => sortKey === 'unsold' ? (i.sell == null && i.status !== 'Verkauft' ? (i.buyDate ? daysBetween(i.buyDate, today()) : 0) : null) : sortKey === 'name' ? ((i.name || '') + ' ' + (i.brand || '')).toLowerCase() : sortKey === 'brand' ? ((i.brand || '~') + ' ' + (i.name || '')).toLowerCase() : sortKey === 'profit' ? profitOf(i) : sortKey === 'buy' ? costOf(i) : sortKey === 'days' ? (i.sell != null ? daysBetween(i.buyDate, i.sellDate) : daysBetween(i.buyDate, today())) : i[sortKey];
+  return l.sort((a, b) => { const x = val(a), y = val(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'de')) * sortDir; });
+}
+function renderList() {
+  const l = filtered();
+  $$('#seg button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.f === filter)); markNav();
+  $$('.side em[data-c]').forEach((e) => { const f = e.dataset.c, n = f === 'alle' ? items.length : items.filter((i) => i.status === f).length; e.textContent = n ? String(n) : ''; });
+  const nw = items.filter(needsPrice).length; $('#warnCount').textContent = nw ? '! ' + nw : '';
+  { const v = sortKey + ':' + sortDir, sel = $('#sortSel'); sel.value = [...sel.options].some((o) => o.value === v) ? v : ''; }
+  $$('#tbl th[data-s]').forEach((th) => { th.textContent = th.textContent.replace(/ [↑↓]$/, '') + (th.dataset.s === sortKey ? (sortDir > 0 ? ' ↑' : ' ↓') : ''); });
+  const cls = { 'Auf Lager': 'p-lager', Online: 'p-online', Verkauft: 'p-verkauft' };
+  $('#tb').innerHTML = l.map((i) => {
+    const p = profitOf(i), dd = i.sellDate ? daysBetween(i.buyDate, i.sellDate) : daysBetween(i.buyDate, today());
+    return `<tr data-id="${esc(i.id)}"><td>${esc(i.nr)}</td><td><div class="nmw">${thumbOk(i.thumb) ? `<span class="th" style="background-image:url('${i.thumb}')"></span>` : '<span class="th"></span>'}<div><div class="nm">${esc(i.name)}</div><div class="br">${esc(i.brand || '')}${i.url ? ` · <a class="lk" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer" data-lk>Inserat ↗</a>` : ''}</div></div></div></td><td><span class="pill ${cls[i.status] || 'p-lager'}">${esc(i.status)}</span>${needsPrice(i) ? '<span class="warn" title="Verkaufspreis fehlt" aria-label="Verkaufspreis fehlt">!</span>' : ''}</td><td class="r">${esc(eur(costOf(i)))}${i.buyShip ? `<div class="br">inkl. ${esc(eur(i.buyShip))} Versand</div>` : ''}</td><td class="r">${i.sell != null ? esc(eur(i.sell)) : ''}</td><td class="r">${p != null ? `<span class="chip" style="${pColor(p)}">${esc(eur(p))}</span>` : ''}</td><td>${esc(dmy(i.buyDate))}</td><td>${esc(dmy(i.sellDate))}</td><td class="r">${dd != null ? esc(dd) : ''}</td><td class="r">${needsPrice(i) ? `<button class="btn small warnb" data-sell="${esc(i.id)}">Preis eintragen</button>` : i.sell == null ? `<button class="btn small" data-sell="${esc(i.id)}">Verkauft</button>` : ''}</td><td class="mob">${i.sell != null ? `<b>${esc(eur(i.sell))}</b>${p != null ? `<span class="chip" style="${pColor(p)}">${p >= 0 ? '+' : ''}${esc(eur(p))}</span>` : ''}` : needsPrice(i) ? '<span class="warn" aria-label="Verkaufspreis fehlt">!</span><em>Preis fehlt</em>' : `<em>EK ${esc(eur(costOf(i)))}</em><span class="pill ${cls[i.status] || 'p-lager'}">${esc(i.status)}</span>`}</td></tr>`;
+  }).join('');
+  const sb = l.reduce((s, i) => s + (costOf(i) || 0), 0), ss = l.filter((i) => i.sell != null), sv = ss.reduce((s, i) => s + i.sell, 0), sp = ss.reduce((s, i) => s + (profitOf(i) || 0), 0);
+  $('#foot').innerHTML = l.length ? `<span><b>${l.length}</b> Artikel</span><span>Einkauf <b>${esc(eur(sb))}</b></span><span>Verkauf <b>${esc(eur(sv))}</b></span><span>Gewinn <b>${esc(eur(sp))}</b></span>` : `<div class="empty" style="width:100%">${items.length ? 'Nichts gefunden.' : (ready ? 'Noch keine Artikel. Leg mit „+ Artikel“ los oder importiere deine Tabelle.' : 'Lade deine Artikel …')}</div>`;
+  $('#brandList').innerHTML = [...new Set(items.map((i) => i.brand).filter(Boolean))].sort().map((b) => `<option value="${esc(b)}">`).join('');
+}
+function render() { renderDash(); renderList(); }
+
+$('#q').addEventListener('input', () => { $('#sq').value = $('#q').value; renderList(); });
+// Seitenleiste: Filter, Suche, Import/Export
+$('.side nav').addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-f]'); if (a) { filter = a.dataset.f; if (location.hash === '#artikel') e.preventDefault(); renderList(); markNav(); }
+  const b = e.target.closest('[data-act]'); if (b) $(b.dataset.act === 'imp' ? '#impBtn' : '#expBtn').click();
+});
+$('#sq').addEventListener('input', () => { $('#q').value = $('#sq').value; if (location.hash !== '#artikel') location.hash = 'artikel'; renderList(); });
+addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#sq').focus(); } });
+$('#seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; renderList(); });
+$('#sortSel').addEventListener('change', (e) => { if (!e.target.value) return; const [k, d] = e.target.value.split(':'); sortKey = k; sortDir = +d; try { localStorage.setItem('sortSel', e.target.value); } catch (er) {} renderList(); });
+$('#tbl thead').addEventListener('click', (e) => { const th = e.target.closest('th[data-s]'); if (!th) return; if (sortKey === th.dataset.s) sortDir *= -1; else { sortKey = th.dataset.s; sortDir = ['name', 'status'].includes(sortKey) ? 1 : -1; } renderList(); });
+$('#tb').addEventListener('click', (e) => { if (e.target.closest('[data-lk]')) { e.stopPropagation(); return; } const s = e.target.closest('[data-sell]'); if (s) { e.stopPropagation(); openSell(s.dataset.sell); return; } const tr = e.target.closest('tr[data-id]'); if (tr) openEdit(tr.dataset.id); });
+$('#best').addEventListener('click', (e) => { const r = e.target.closest('[data-id]'); if (r) openEdit(r.dataset.id); });
+$('#chart').addEventListener('click', (e) => { const c = e.target.closest('[data-m]'); if (c) { month = c.dataset.m; renderDash(); } });
+$('#warnGo').onclick = () => { const np = items.filter(needsPrice); if (np.length === 1) { openSell(np[0].id); return; } filter = 'Verkauft'; sortKey = 'sell'; sortDir = 1; location.hash = 'artikel'; renderList(); };
+$('#mPrev').onclick = () => { month = addMon(month, -1); renderDash(); };
+$('#mNext').onclick = () => { month = addMon(month, 1); renderDash(); };
+
+/* ---------- Speichern ---------- */
+const clean = (it) => { const o = {}; for (const k of ['nr', 'name', 'brand', 'status', 'buy', 'buyShip', 'sell', 'buyDate', 'sellDate', 'source', 'notes', 'desc', 'url', 'thumb']) o[k] = it[k] ?? null; return o; };
+async function saveItem(it) {
+  const i = items.findIndex((x) => x.id === it.id);
+  const prev = i >= 0 ? items[i] : null;
+  if (i >= 0) items[i] = it; else items.push(it);
+  render();
+  if (!col) return true;
+  try { await col.doc(it.id).set(clean(it)); return true; }
+  catch (e) { if (prev) items[i] = prev; else items = items.filter((x) => x.id !== it.id); render(); toast(e && e.code === 'quota_exceeded' ? 'Speicher voll, Artikel nicht gespeichert.' : e && e.code === 'invalid_argument' ? 'Du darfst hier noch nicht speichern. Bitte den Besitzer, dich beim Teilen als „Mitwirkender“ freizugeben.' : 'Konnte nicht speichern. Bitte nochmal versuchen.'); return false; }
+}
+async function deleteItem(id) {
+  const it = items.find((x) => x.id === id); if (!it) return;
+  items = items.filter((x) => x.id !== id); render();
+  if (col) { try { await col.doc(id).delete(); } catch (e) { items.push(it); render(); toast('Konnte nicht löschen.'); return; } }
+  toast(`Nr. ${it.nr} gelöscht`, () => saveItem(it));
+}
+const nextNr = () => items.reduce((m, i) => Math.max(m, +i.nr || 0), 0) + 1;
+const newId = () => 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* ---------- Dialoge ---------- */
+let editId = null;
+function openEdit(id) {
+  const f = $('#frm'), it = id ? items.find((x) => x.id === id) : null;
+  editId = it ? it.id : null;
+  $('#dlgTitle').textContent = it ? `Nr. ${it.nr} bearbeiten` : `Neuer Artikel · Nr. ${nextNr()}`;
+  f.name.value = it ? it.name || '' : ''; f.brand.value = it ? it.brand || '' : ''; f.status.value = it ? it.status : 'Auf Lager';
+  f.buy.value = it && it.buy != null ? String(it.buy).replace('.', ',') : ''; f.buyShip.value = it && it.buyShip != null ? String(it.buyShip).replace('.', ',') : ''; f.buyDate.value = it ? it.buyDate || '' : today();
+  f.sell.value = it && it.sell != null ? String(it.sell).replace('.', ',') : ''; f.sellDate.value = it ? it.sellDate || '' : '';
+  f.source.value = it ? it.source || '' : ''; f.notes.value = it ? it.notes || '' : ''; f.desc.value = it ? it.desc || '' : ''; f.url.value = it ? it.url || '' : '';
+  dlgThumb = it && thumbOk(it.thumb) ? it.thumb : null; drawDlgThumb();
+  $('#delBtn').hidden = !it; $('#delBtn').textContent = 'Löschen'; $('#delBtn').dataset.c = '';
+  dlgCalc(); if (it && needsPrice(it)) $('#dlgHint').textContent = 'Verkauft, aber noch ohne Verkaufspreis. Trag ihn hier ein.';
+  // Beim Öffnen eines Artikels kein Textfeld anwählen, sonst geht am Handy die Tastatur auf
+  const dg = $('#dlg'); dg.showModal(); if (document.activeElement && dg.contains(document.activeElement)) document.activeElement.blur(); dg.scrollTop = 0; f.scrollTop = 0;
+  if (!it && !MOBIL) setTimeout(() => f.name.focus(), 30);
+}
+$('#addBtn').onclick = () => openEdit(null);
+$('#cancelBtn').onclick = () => $('#dlg').close();
+// Einkauf gesamt und Gewinn live im Dialog zeigen
+function dlgCalc() { const f = $('#frm'), b = num(f.buy.value), sh = num(f.buyShip.value), s = num(f.sell.value); const c = b == null && sh == null ? null : (b || 0) + (sh || 0); $('#dlgHint').textContent = c == null ? '' : `Einkauf gesamt ${eur(c)}` + (s != null ? ` · Gewinn ${eur(s - c)}` : ''); }
+['buy', 'buyShip', 'sell'].forEach((n) => $('#frm')[n].addEventListener('input', dlgCalc));
+$('#frm').sell.addEventListener('input', (e) => { const f = $('#frm'); if (num(e.target.value) != null) { f.status.value = 'Verkauft'; if (!f.sellDate.value) f.sellDate.value = today(); } });
+$('#frm').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = $('#frm');
+  const it = editId ? { ...items.find((x) => x.id === editId) } : { id: newId(), nr: nextNr() };
+  it.name = f.name.value.trim(); it.brand = f.brand.value.trim() || null; it.status = f.status.value;
+  it.buy = num(f.buy.value); it.buyShip = num(f.buyShip.value); it.buyDate = f.buyDate.value || null; it.sell = num(f.sell.value); it.sellDate = f.sellDate.value || null;
+  it.source = f.source.value.trim() || null; it.notes = f.notes.value.trim() || null; it.desc = f.desc.value.trim() || null; it.url = /^https:\/\//i.test(f.url.value.trim()) ? f.url.value.trim() : null;
+  it.thumb = dlgThumb || null;
+  if (it.sell != null) it.status = 'Verkauft';
+  else if (it.status === 'Auf Lager' && it.url) it.status = 'Online';   // mit Link ist er online
+  if (it.status === 'Verkauft' && !it.sellDate) it.sellDate = today();
+  if (it.status !== 'Verkauft') { it.sell = null; it.sellDate = null; }
+  if (!it.name) { $('#dlgHint').textContent = 'Bitte gib dem Artikel einen Namen.'; return; }
+  $('#dlg').close();
+  if (await saveItem(it)) toast(editId ? `Nr. ${it.nr} gespeichert` : `Nr. ${it.nr} angelegt`);
+});
+let dlgThumb = null;
+const thumbOk = (t) => typeof t === 'string' && ((/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(t) && t.length < 60000) || /^thumbs\/[a-z0-9_-]+\.jpg$/.test(t));
+function drawDlgThumb() { const e = $('#dlgThumb'); e.style.backgroundImage = dlgThumb ? `url('${dlgThumb}')` : ''; $('#thDel').hidden = !dlgThumb; $('#thPick').textContent = dlgThumb ? 'Foto ändern' : 'Foto wählen'; }
+async function makeThumb(blob) {
+  try {
+    const bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+    const sc = Math.min(1, 240 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close();
+    const u = c.toDataURL('image/jpeg', 0.72); return thumbOk(u) ? u : null;
+  } catch (e) { return null; }
+}
+$('#thPick').onclick = () => $('#thFile').click();
+$('#thFile').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const t = await makeThumb(f); if (t) { dlgThumb = t; drawDlgThumb(); } else toast('Das Foto konnte nicht gelesen werden.'); });
+$('#thDel').onclick = () => { dlgThumb = null; drawDlgThumb(); };
+$('#delBtn').onclick = () => { const b = $('#delBtn'); if (!b.dataset.c) { b.dataset.c = '1'; b.textContent = 'Wirklich löschen?'; return; } $('#dlg').close(); deleteItem(editId); };
+
+let sellId = null;
+function openSell(id) {
+  const it = items.find((x) => x.id === id); if (!it) return; sellId = id;
+  const f = $('#sellFrm'); f.sell.value = ''; f.sellDate.value = it.sellDate || today(); $('#sellLater').hidden = needsPrice(it);
+  $('#sellTitle').textContent = `Nr. ${it.nr} verkauft`; $('#sellHint').textContent = `${it.brand ? it.brand + ' · ' : ''}${it.name} · Einkauf ${eur(costOf(it))}`;
+  $('#sellDlg').showModal(); setTimeout(() => f.sell.focus(), 30);
+}
+$('#sellCancel').onclick = () => $('#sellDlg').close();
+$('#sellLater').onclick = async () => {
+  const f = $('#sellFrm'), it = { ...items.find((x) => x.id === sellId) }; if (!it.id) return;
+  it.status = 'Verkauft'; it.sell = null; it.sellDate = f.sellDate.value || today();
+  $('#sellDlg').close(); if (await saveItem(it)) toast(`Nr. ${it.nr} verkauft · Preis fehlt noch`);
+};
+$('#sellFrm').sell.addEventListener('input', (e) => { const it = items.find((x) => x.id === sellId), v = num(e.target.value); if (it && v != null) $('#sellHint').textContent = `Gewinn: ${eur(v - (costOf(it) || 0))}`; });
+$('#sellFrm').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = $('#sellFrm'), it = { ...items.find((x) => x.id === sellId) }, v = num(f.sell.value);
+  if (v == null) return; it.sell = v; it.sellDate = f.sellDate.value || today(); it.status = 'Verkauft';
+  $('#sellDlg').close(); if (await saveItem(it)) toast(`Nr. ${it.nr} verkauft · Gewinn ${eur(profitOf(it))}`);
+});
+
+/* ---------- Import / Export ---------- */
+let pending = [];
+$('#impBtn').onclick = () => $('#impFile').click();
+$('#impFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  try {
+    let rows;
+    if (/\.xlsx?$/i.test(file.name)) {
+      if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+      const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true });
+      const sh = wb.SheetNames.find((n) => /artikel/i.test(n)) || wb.SheetNames[0];
+      rows = XLSX.utils.sheet_to_json(wb.Sheets[sh], { header: 1, raw: true });
+    } else rows = parseCSV(await file.text());
+    pending = mapRows(rows);
+    $('#impBody').textContent = pending.length ? `${pending.length} Artikel gefunden (${pending.filter((i) => i.sell != null).length} davon verkauft). Sie bekommen neue Nummern ab Nr. ${nextNr()}, wenn ihre Nummer schon vergeben ist.` : 'In der Datei wurden keine Artikel gefunden. Die erste Zeile braucht Spaltennamen wie „Artikel“, „Einkaufspreis“, „Verkaufspreis“.';
+    $('#impGo').disabled = !pending.length; $('#impDlg').showModal();
+  } catch (err) { toast('Datei konnte nicht gelesen werden.'); }
+});
+function parseCSV(t) {
+  const sep = (t.split('\n')[0].match(/;/g) || []).length >= (t.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  const out = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true; else if (c === sep) { row.push(cur); cur = ''; } else if (c === '\n') { row.push(cur); out.push(row); row = []; cur = ''; } else if (c !== '\r') cur += c; }
+  if (cur || row.length) { row.push(cur); out.push(row); }
+  return out;
+}
+function toISO(v) {
+  if (v == null || v === '') return null;
+  if (v instanceof Date) return v.getFullYear() + '-' + pad(v.getMonth() + 1) + '-' + pad(v.getDate());
+  if (typeof v === 'number') { const d = new Date(Math.round((v - 25569) * 864e5)); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  const s = String(v).trim(); let m;
+  if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return m[1] + '-' + m[2] + '-' + m[3];
+  if ((m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})?/))) { const y = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : String(new Date().getFullYear()); return y + '-' + pad(m[2]) + '-' + pad(m[1]); }
+  return null;
+}
+function mapRows(rows) {
+  const hi = rows.findIndex((r) => r && r.some((c) => /artikel|name|bezeichnung/i.test(String(c || ''))));
+  if (hi < 0) return [];
+  const H = rows[hi].map((c) => String(c || '').toLowerCase());
+  const f = (re) => H.findIndex((h) => re.test(h));
+  const ix = { nr: f(/^nr|nummer|^id$/), name: f(/artikel|bezeichnung|^name/), status: f(/status/), buy: f(/einkauf.*preis|^ek|einkaufspreis|kaufpreis/), buyShip: f(/versand/), desc: f(/beschreib/), sell: f(/verkauf.*preis|^vk|verkaufspreis/), buyDate: f(/einkauf.*datum|gekauft/), sellDate: f(/verkauf.*datum|verkauft am/), brand: f(/marke|brand/), source: f(/quelle|herkunft/), notes: f(/notiz|bemerk/) };
+  const used = new Set(items.map((i) => +i.nr)); let n = nextNr();
+  const out = [];
+  for (const r of rows.slice(hi + 1)) {
+    if (!r) continue; const g = (k) => ix[k] >= 0 ? r[ix[k]] : null;
+    const name = String(g('name') ?? '').trim(); if (!name) continue;
+    let nr = parseInt(g('nr'), 10); if (!nr || used.has(nr)) { while (used.has(n)) n++; nr = n; } used.add(nr);
+    const sell = num(g('sell'));
+    const st = String(g('status') || '').trim();
+    out.push({ id: newId() + out.length, nr, name, brand: String(g('brand') ?? '').trim() || null, buy: num(g('buy')), buyShip: num(g('buyShip')), desc: String(g('desc') ?? '').trim() || null, sell, buyDate: toISO(g('buyDate')), sellDate: toISO(g('sellDate')), source: String(g('source') ?? '').trim() || null, notes: String(g('notes') ?? '').trim() || null, status: sell != null ? 'Verkauft' : (['Auf Lager', 'Online'].includes(st) ? st : 'Auf Lager') });
+  }
+  return out;
+}
+$('#impCancel').onclick = () => $('#impDlg').close();
+$('#impGo').onclick = async () => {
+  $('#impDlg').close(); let ok = 0;
+  for (const it of pending) { if (await saveItem(it)) ok++; }
+  toast(`${ok} Artikel importiert`); pending = [];
+};
+$('#expBtn').onclick = async () => {
+  const H = ['Nr.', 'Artikel', 'Marke', 'Status', 'Einkaufspreis', 'Versand Einkauf', 'Einkauf gesamt', 'Verkaufspreis', 'Gewinn', 'Einkaufsdatum', 'Verkaufsdatum', 'Quelle', 'Notizen', 'Beschreibung'];
+  const q = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const n2 = (v) => v == null ? '' : String(v).replace('.', ',');
+  const lines = [H.join(';')].concat(items.slice().sort((a, b) => a.nr - b.nr).map((i) => [i.nr, i.name, i.brand, i.status, n2(i.buy), n2(i.buyShip), n2(costOf(i)), n2(i.sell), n2(profitOf(i)), dmy4(i.buyDate), dmy4(i.sellDate), i.source, i.notes, i.desc].map(q).join(';')));
+  const data = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' });
+  await saveFile('artikel_' + today() + '.csv', data);
+};
+const dmy4 = (s) => s ? s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(0, 4) : '';
+async function saveFile(filename, blob) {
+  try {
+    const dl = window.claude ? await claude.use('downloads') : null;
+    if (!dl) { toast('Herunterladen ist hier nicht verfügbar.'); return; }
+    await dl.save({ filename, data: blob });
+  } catch (e) { toast('Download abgebrochen.'); }
+}
+
+/* ---------- Daten laden ---------- */
+async function startDb() {
+  let timer = setTimeout(() => { if (!ready) $('#loadNote').textContent = 'Deine Daten sind gerade nicht erreichbar. Die Seite versucht es weiter.'; }, 10000);
+  try { db = window.claude ? await claude.use('db') : null; } catch (e) { db = null; }
+  if (!db) { clearTimeout(timer); ready = true; $('#loadNote').textContent = 'Speichern ist in dieser Ansicht nicht möglich. Melde dich an, um deine Daten zu sehen.'; render(); return; }
+  let uid = null, owner = false;
+  try { const u = await claude.use('user'); if (u) { uid = await u.id(); owner = (await u.isOwner()) ?? false; } } catch (e) {}
+  if (!uid) { clearTimeout(timer); ready = true; $('#loadNote').textContent = 'Melde dich an, um deinen eigenen Bereich zu nutzen.'; render(); return; }
+  // Jeder Nutzer hat seinen eigenen, privaten Bereich
+  col = db.collection('data/users/' + uid);
+  let checked = false;
+  col.onSnapshot(async (snap) => {
+    const ab = snap.docs.find((d) => d.id === '_abgleich'); abState = ab ? { seen: [], ...ab.data() } : abState;
+    const wi = snap.docs.find((d) => d.id === '_wissen'); wissen = wi && Array.isArray(wi.data().eintraege) ? wi.data().eintraege : []; drawWissen();
+    const ch = snap.docs.find((d) => d.id === '_chat'); if (ch && !coBusy && !coLoaded) { coLoaded = true; chat = Array.isArray(ch.data().msgs) ? ch.data().msgs : []; drawChat(); }
+    const an = snap.docs.find((d) => d.id === '_analyse'); if (an && !anBusy) showAnalyse(an.data());
+    items = snap.docs.filter((d) => !d.id.startsWith('_')).map((d) => ({ id: d.id, ...d.data() }));
+    if (!snap.metadata.fromCache) {
+      ready = true; clearTimeout(timer); $('#loadNote').textContent = '';
+      if (!checked) { checked = true; if (!snap.docs.some((d) => d.id === '_info')) migrate(owner, snap.docs.length > 0); }
+    }
+    render();
+  }, (err) => { clearTimeout(timer); ready = true; $('#loadNote').textContent = 'Die Daten konnten nicht geladen werden. Lade die Seite später neu.'; render(); });
+}
+// Einmalig: Artikel aus der alten gemeinsamen Liste in den eigenen Bereich des Besitzers übernehmen
+async function migrate(owner, hasOwn) {
+  try {
+    if (owner && !hasOwn) {
+      const old = await db.collection('items').get();
+      for (const d of old.docs) await col.doc(d.id).set({ ...d.data() });
+      if (old.size) toast(old.size + ' Artikel in deinen Bereich übernommen');
+    }
+    await col.doc('_info').set({ v: 1, seit: today() });
+  } catch (e) {}
+}
+
+/* ---------- Foto-Tool ---------- */
+const BASE = new URL('.', location.href).href;
+let worker = null, kiReady = false, photos = [], seq = 0;
+const MOBIL = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
+const opts = { boden: 'hell', schatten: 1, maxs: MOBIL ? 1600 : 2400 };
+// Beton-Vorschau als blob laden (Bilder anderer Herkunft sind gesperrt)
+$$('#boden button').forEach(async (b) => { try { const r = await fetch('beton/' + b.dataset.v + '.jpg'); b.style.backgroundImage = `url(${URL.createObjectURL(await r.blob())})`; } catch (e) {} });
+$('#boden').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; opts.boden = b.dataset.v; $$('#boden button').forEach((x) => x.setAttribute('aria-pressed', x === b)); });
+$('#schatten').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; opts.schatten = +b.dataset.v; $$('#schatten button').forEach((x) => x.setAttribute('aria-pressed', x === b)); });
+
+async function ensureWorker() {
+  if (worker) return;
+  try {
+    const src = await (await fetch('foto-worker.js')).text();
+    worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  } catch (e) { $('#kiState').textContent = 'Das Foto-Tool konnte nicht starten.'; return; }
+  worker.onmessage = onWorker;
+  worker.postMessage({ type: 'init', base: BASE, lite: MOBIL });
+  $('#kiState').textContent = 'Freistell-KI wird geladen …'; $('#kiProg').style.display = 'block';
+}
+function onWorker(e) {
+  const d = e.data;
+  if (d.type === 'progress') {
+    $('#kiProg div').style.width = Math.round(d.loaded / d.total * 100) + '%';
+    $('#kiState').textContent = d.phase === 'download' ? `Freistell-KI wird geladen … ${Math.round(d.loaded / 1e6)} von ${Math.round(d.total / 1e6)} MB` : 'KI startet …';
+  } else if (d.type === 'ready') {
+    kiReady = true; $('#kiProg').style.display = 'none'; $('#kiState').textContent = 'Freistell-KI ist bereit.';
+  } else if (d.type === 'fatal') {
+    $('#kiProg').style.display = 'none'; $('#kiState').textContent = 'Die KI konnte nicht geladen werden: ' + d.message;
+    photos.filter((p) => p.state !== 'done').forEach((p) => { p.state = 'error'; p.err = 'KI nicht geladen'; drawCard(p); });
+  } else if (d.type === 'done' || d.type === 'error') {
+    const p = photos.find((x) => x.id === d.id); if (!p) return;
+    clearInterval(p.tick);
+    if (d.type === 'done') { const oldU = p.orig ? p.beton && p.beton.url : p.outUrl; if (oldU && oldU !== p.inUrl) URL.revokeObjectURL(oldU); p.beton = null; p.out = d.blob; p.outUrl = URL.createObjectURL(d.blob); p.state = 'done'; p.ms = d.ms; p.kept = !!d.kept; p.orig = false; }
+    else { p.state = 'error'; p.err = d.message; }
+    drawCard(p); next(); checkBatch(p.batch);
+  }
+}
+let busy = false;
+function next() {
+  busy = false;
+  const p = photos.find((x) => x.state === 'wait'); if (!p) { updTools(); return; }
+  busy = true; p.state = 'run'; p.t0 = Date.now(); drawCard(p);
+  p.tick = setInterval(() => drawCard(p), 1000);
+  worker.postMessage({ type: 'run', id: p.id, blob: p.file, opts: p.opts });
+}
+async function addFiles(list) {
+  await ensureWorker();
+  const files = [];
+  for (const f of list) {
+    if (/\.zip$/i.test(f.name) || f.type === 'application/zip') {
+      try { const z = await JSZip.loadAsync(f); const names = Object.keys(z.files).filter((n) => !z.files[n].dir && !/__MACOSX|\/\._|^\._/.test(n) && /\.(jpe?g|png|webp|heic)$/i.test(n)).sort();
+        for (const n of names) { const b = await z.files[n].async('blob'); files.push(new File([b], n.split('/').pop(), { type: /png$/i.test(n) ? 'image/png' : 'image/jpeg' })); } }
+      catch (e) { toast('ZIP konnte nicht geöffnet werden.'); }
+    } else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name)) files.push(f);
+  }
+  if (!files.length) return;
+  // Alle Fotos aus einem Upload = ein Artikel
+  const b = { id: 'b' + (++bseq), state: 'wait', auto: $('#autoDesc').checked, staged: true };
+  batches.push(b); $('#gal').insertAdjacentHTML('beforeend', `<div class="desc" id="${b.id}"></div>`); drawDesc(b);
+  for (const f of files) {
+    const p = { id: 'p' + (++seq), batch: b.id, file: f, name: f.name, inUrl: URL.createObjectURL(f), state: 'staged', opts: null };
+    photos.push(p); $('#gal').insertAdjacentHTML('beforeend', `<div class="card" id="${p.id}"></div>`); drawCard(p);
+  }
+  updTools(); toast('Fotos sind drin. Stell alles ein und tipp auf „Generieren“.'); $('#genBtn').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+function drawCard(p) {
+  const el = document.getElementById(p.id); if (!el) return;
+  const st = p.state === 'staged' ? 'Bereit' : p.state === 'wait' ? 'Wartet' : p.state === 'run' ? `Wird bearbeitet · ${Math.round((Date.now() - p.t0) / 1000)} s` : p.state === 'error' ? 'Fehler' : '';
+  el.className = 'card' + (p.state === 'done' ? ' done' : '') + (p.fix ? ' fixing' + (p.fix.view === 'res' ? ' vres' : '') : '');
+  el.innerHTML = `<div class="im" style="--cut:${p.cut ?? 50}%"><img src="${p.inUrl}" alt="">${p.outUrl ? `<img class="after" src="${p.outUrl}" alt="">` : ''}<div class="line"></div><span class="tag" style="left:10px">Vorher</span><span class="tag" style="right:10px">Nachher</span><button class="knob" data-knob="${p.id}" aria-label="Vorher/Nachher verschieben" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p.cut ?? 50)}">‹›</button>${st ? `<span class="st">${esc(st)}</span>` : ''}${p.fix ? `<canvas class="pc"></canvas><span class="fixhint">${p.fix.mode === 'del' ? 'Mal rot über das, was weg soll (z. B. Boden, der mit ausgeschnitten wurde).' : 'Mal blau über die Stellen vom Artikel, die fehlen. Grob reicht.'}</span>` : ''}${p.zettel ? '<span class="zt">Post-it, nicht im Download</span>' : p.kept ? '<span class="zt kp">Original behalten, weil der Artikel nicht sicher erkannt wurde</span>' : p.orig ? '<span class="zt kp">Original</span>' : ''}</div>
+  ${p.fix ? `<div class="fixbar"><span class="seg"><button data-fixm="add" class="${p.fix.mode === 'add' ? 'on' : ''}">Dazu malen</button><button data-fixm="del" class="del ${p.fix.mode === 'del' ? 'on' : ''}">Weg malen</button></span><span class="seg"><button data-fixv="orig" class="${p.fix.view !== 'res' ? 'on' : ''}">Original</button><button data-fixv="res" class="${p.fix.view === 'res' ? 'on' : ''}">Ergebnis</button></span><label>Pinsel <input type="range" min="2" max="14" value="${p.fix.size}" data-fixs aria-label="Pinselgröße"></label></div>` : ''}
+  <div class="ft"><span class="nm" title="${esc(p.err || p.name)}">${esc(p.state === 'error' ? p.err : p.name)}</span>
+  ${p.fix ? `<button class="btn small ghost" data-fixundo="${p.id}"${p.fix.strokes.length ? '' : ' disabled'}>Rückgängig</button><button class="btn small ghost" data-fixno="${p.id}">Abbrechen</button><button class="btn small" data-fixgo="${p.id}"${p.fix.strokes.length ? '' : ' disabled'}>Anwenden</button>` : `
+${p.state === 'done' || p.state === 'error' ? `<button class="btn small ghost" data-redo="${p.id}" title="Mit aktuellen Einstellungen neu machen">Neu</button>` : ''}
+  ${p.state === 'done' && p.kept ? `<button class="btn small ghost" data-force="${p.id}">Trotzdem tauschen</button>` : ''}
+  ${p.state === 'done' && !p.kept ? `<button class="btn small ghost" data-orig="${p.id}" title="Wenn der Artikel angeschnitten aussieht">${p.orig ? 'Beton' : 'Original'}</button>` : ''}
+  ${p.state === 'done' && !p.zettel ? `<button class="btn small ghost" data-fix="${p.id}" title="Fehlende Stellen ausmalen oder Falsches wegmalen">Korrigieren</button>` : ''}
+  ${p.state === 'done' ? `<button class="btn small" data-dl="${p.id}">Laden</button>` : ''}`}</div>`;
+  if (p.fix) requestAnimationFrame(() => paintCanvas(p));
+}
+// Bildfläche (object-fit: cover) <-> Bildkoordinaten 0..1
+function fixGeo(im) {
+  const img = im.querySelector('img'), r0 = im.getBoundingClientRect();
+  const nw = img.naturalWidth || 3, nh = img.naturalHeight || 4, sc = Math.max(r0.width / nw, r0.height / nh);
+  return { r0, dw: nw * sc, dh: nh * sc, ox: (r0.width - nw * sc) / 2, oy: (r0.height - nh * sc) / 2 };
+}
+function paintCanvas(p) {
+  const el = document.getElementById(p.id), im = el && el.querySelector('.im'), cv = im && im.querySelector('canvas.pc'); if (!cv || !p.fix) return;
+  const g = fixGeo(im), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(g.r0.width * dpr); cv.height = Math.round(g.r0.height * dpr);
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, g.r0.width, g.r0.height);
+  for (const s of p.fix.strokes) {
+    c.strokeStyle = c.fillStyle = s.m === 'del' ? 'rgba(230,70,60,.5)' : 'rgba(70,150,255,.5)';
+    c.lineWidth = s.r * 2 * g.dw; c.lineCap = c.lineJoin = 'round';
+    c.beginPath(); s.pts.forEach(([x, y], k) => { const X = g.ox + x * g.dw, Y = g.oy + y * g.dh; k ? c.lineTo(X, Y) : c.moveTo(X, Y); });
+    if (s.pts.length === 1) c.lineTo(g.ox + s.pts[0][0] * g.dw + 0.1, g.oy + s.pts[0][1] * g.dh);
+    c.stroke();
+  }
+}
+function updTools() {
+  const done = photos.filter((p) => p.state === 'done').length, dl = photos.filter((p) => p.state === 'done' && !p.zettel).length;
+  $('#gtools').hidden = !photos.length;
+  const st = photos.filter((p) => p.state === 'staged').length;
+  $('#gCount').textContent = st ? `${st} Foto${st === 1 ? '' : 's'} bereit` : `${done} von ${photos.length} Fotos fertig`;
+  $('#genBtn').hidden = !st; $('#genBtn').textContent = `Generieren (${st} Foto${st === 1 ? '' : 's'})`;
+  $('#zipBtn').disabled = !dl;
+}
+$('#gal').addEventListener('click', (e) => {
+  const fx = e.target.closest('[data-fix]'), fn = e.target.closest('[data-fixno]'), fg = e.target.closest('[data-fixgo]'), fu = e.target.closest('[data-fixundo]'), fm = e.target.closest('[data-fixm]'), fv = e.target.closest('[data-fixv]');
+  const pOf = (b) => photos.find((x) => x.id === b.closest('.card').id);
+  if (fx) { const p = pOf(fx); p.fix = { mode: 'add', view: 'orig', size: MOBIL ? 6 : 5, strokes: [] }; drawCard(p); return; }
+  if (fn) { const p = pOf(fn); delete p.fix; drawCard(p); return; }
+  if (fu) { const p = pOf(fu); p.fix.strokes.pop(); drawCard(p); return; }
+  if (fm) { const p = pOf(fm); p.fix.mode = fm.dataset.fixm; drawCard(p); return; }
+  if (fv) { const p = pOf(fv); p.fix.view = fv.dataset.fixv; drawCard(p); return; }
+  if (fg) { const p = pOf(fg); const paint = [...(p.opts?.paint || []), ...p.fix.strokes].slice(-60); delete p.fix; p.state = 'wait'; p.opts = { ...p.opts, paint, force: true }; drawCard(p); updTools(); if (!busy) next(); return; }
+  const r = e.target.closest('[data-redo]'), d = e.target.closest('[data-dl]'), og = e.target.closest('[data-orig]'), fc = e.target.closest('[data-force]');
+  if (fc) { const p = photos.find((x) => x.id === fc.dataset.force); p.state = 'wait'; p.opts = { ...p.opts, force: true }; drawCard(p); updTools(); if (!busy) next(); return; }
+  if (og) { const p = photos.find((x) => x.id === og.dataset.orig); p.orig = !p.orig; if (p.orig) { p.beton = p.beton || { out: p.out, url: p.outUrl }; p.out = p.file; p.outUrl = p.inUrl; } else if (p.beton) { p.out = p.beton.out; p.outUrl = p.beton.url; } drawCard(p); return; }
+  if (r) { const p = photos.find((x) => x.id === r.dataset.redo); p.state = 'wait'; p.opts = { ...opts, nah: $('#nah').checked, neutral: $('#neutral').checked }; drawCard(p); updTools(); if (!busy) next(); }
+  if (d) { const p = photos.find((x) => x.id === d.dataset.dl); saveFile(outName(p.name), p.out); }
+});
+// Vorher/Nachher: nur am Punkt in der Mitte der Linie ziehen
+let drag = null;
+const setCut = (p, im, v) => { p.cut = Math.max(0, Math.min(100, v)); im.style.setProperty('--cut', p.cut + '%'); const k = im.querySelector('.knob'); k && k.setAttribute('aria-valuenow', Math.round(p.cut)); };
+let stroke = null;
+$('#gal').addEventListener('input', (e) => { const t = e.target.closest('[data-fixs]'); if (!t) return; const p = photos.find((x) => x.id === t.closest('.card').id); if (p && p.fix) p.fix.size = +t.value; });
+$('#gal').addEventListener('pointerdown', (e) => {
+  const im = e.target.closest('.card.fixing .im'); if (!im) return;
+  const p = photos.find((x) => x.id === im.closest('.card').id); if (!p || !p.fix) return;
+  e.preventDefault(); const g = fixGeo(im);
+  stroke = { p, im, g, id: e.pointerId, s: { m: p.fix.mode, r: p.fix.size / 100 * Math.min(1, g.r0.width / g.dw), pts: [] } };
+  p.fix.strokes.push(stroke.s); try { im.setPointerCapture(e.pointerId); } catch (er) {}
+  addPt(e);
+});
+function addPt(e) {
+  const { g, s, p } = stroke, x = (e.clientX - g.r0.left - g.ox) / g.dw, y = (e.clientY - g.r0.top - g.oy) / g.dh;
+  if (x < -0.05 || x > 1.05 || y < -0.05 || y > 1.05) return;
+  const l = s.pts[s.pts.length - 1]; if (l && Math.hypot(l[0] - x, (l[1] - y) * g.dh / g.dw) < s.r * 0.35) return;
+  s.pts.push([Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]); paintCanvas(p);
+}
+$('#gal').addEventListener('pointermove', (e) => { if (stroke && e.pointerId === stroke.id) { e.preventDefault(); addPt(e); } });
+const endStroke = (e) => { if (!stroke || e.pointerId !== stroke.id) return; const { p, s } = stroke; stroke = null; if (!s.pts.length) p.fix.strokes.pop(); drawCard(p); };
+$('#gal').addEventListener('pointerup', endStroke); $('#gal').addEventListener('pointercancel', endStroke);
+$('#gal').addEventListener('pointerdown', (e) => {
+  const k = e.target.closest('.knob'); if (!k) return;
+  e.preventDefault(); const p = photos.find((x) => x.id === k.dataset.knob); if (!p) return;
+  drag = { p, im: k.closest('.im'), id: e.pointerId }; k.setPointerCapture(e.pointerId);
+});
+$('#gal').addEventListener('pointermove', (e) => { if (!drag || e.pointerId !== drag.id) return; const r = drag.im.getBoundingClientRect(); setCut(drag.p, drag.im, (e.clientX - r.left) / r.width * 100); });
+const endDrag = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
+$('#gal').addEventListener('pointerup', endDrag); $('#gal').addEventListener('pointercancel', endDrag);
+$('#gal').addEventListener('keydown', (e) => { const k = e.target.closest('.knob'); if (!k || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return; e.preventDefault(); const p = photos.find((x) => x.id === k.dataset.knob); setCut(p, k.closest('.im'), (p.cut ?? 50) + (e.key === 'ArrowLeft' ? -5 : 5)); });
+const outName = (n) => n.replace(/\.[^.]+$/, '') + '_beton.jpg';
+$('#zipBtn').onclick = async () => {
+  const z = new JSZip(); photos.filter((p) => p.state === 'done' && !p.zettel).forEach((p) => z.file(outName(p.name), p.out));
+  $('#zipBtn').disabled = true; const b = await z.generateAsync({ type: 'blob', compression: 'STORE' }); $('#zipBtn').disabled = false;
+  saveFile('fotos_beton_' + today() + '.zip', b);
+};
+$('#genBtn').onclick = () => {
+  const o = { ...opts, nah: $('#nah').checked, neutral: $('#neutral').checked };
+  photos.filter((p) => p.state === 'staged').forEach((p) => { p.state = 'wait'; p.opts = { ...o }; drawCard(p); });
+  batches.filter((b) => b.staged).forEach((b) => { b.staged = false; b.auto = $('#autoDesc').checked; drawDesc(b); });
+  updTools(); if (!busy) next();
+};
+$('#clearBtn').onclick = () => { if (busy) { toast('Warte, bis das aktuelle Foto fertig ist.'); return; } photos.forEach((p) => { URL.revokeObjectURL(p.inUrl); p.outUrl && URL.revokeObjectURL(p.outUrl); }); photos = []; batches = []; $('#gal').innerHTML = ''; updTools(); };
+
+/* ---------- Beschreibung (KI schaut sich die Fotos an) ---------- */
+let batches = [], bseq = 0;
+const samplerP = window.claude ? claude.use('sample').catch(() => null) : Promise.resolve(null);
+const DESC_PROMPT = `Du schreibst eine Vinted-Beschreibung auf Deutsch für einen Second-Hand-Kleidungsartikel. Die Bilder sind alle Fotos EINES Artikels: Übersicht, Nahaufnahmen, Etikett und vielleicht ein Post-it oder Zettel mit Notizen. Die Bilder sind in dieser Reihenfolge nummeriert, beginnend bei 0. Der Boden auf manchen Fotos ist nachträglich getauscht, das spielt keine Rolle.
+
+Regeln:
+- Ist ein ganzer Fit zu sehen (Oberteil und Hose), beschreibe nur das Oberteil und erwähne die Hose nicht. Ist der Artikel eine Hose, geht es um die Hose.
+- Kurz: ein Titel (steht NUR in "titel", nicht im Text) und 2 bis 3 Sätze zum Artikel (Marke, Art, Farbe, Details wie Logo, Taschen, Kapuze).
+- Größe vom Etikett. Ist sie nicht lesbar, schreibe __ als Größe.
+- Maße vom Post-it übernehmen (z. B. "L" = Länge, "B" oder "A-A" = Breite Achsel zu Achsel, "Ä" = Ärmellänge, "Bund", "IB" = Innenbeinlänge). Fehlt ein Maß, schreibe __ cm.
+- Auf dem Post-it können auch Preise stehen: der Einkaufspreis (z. B. "EK 12", "bezahlt 12 €") und der Versand beim Einkauf (z. B. "+ 4,50 Versand", "VS 4,50"). Trag sie nur in "einkauf" und "versand" ein, NIEMALS in die Beschreibung. Steht nur eine Summe ohne Aufteilung, ist das "einkauf" und "versand" ist null. Ohne Preise sind beide null.
+- Der Post-it selbst ist kein Teil des Artikels: beschreibe ihn nicht.
+- Zustand nicht erfinden. Nenne nur, was klar zu sehen ist.
+- Die Versandzeile immer wörtlich übernehmen.
+- 8 bis 12 passende Hashtags in Kleinbuchstaben.
+
+Titel (höchstens 60 Zeichen): <Marke> <Artikel> <Farbe> Gr. <Größe> – <1–2 Stichworte, z. B. Vintage Logo>
+
+Vorlage für den Text bei einem Oberteil:
+<Marke> <Artikel> in <Farbe>, Größe <Größe>. <Details in 1–2 Sätzen.>
+
+Maße (flach gemessen):
+Länge: __ cm
+Breite (Achsel zu Achsel): __ cm
+Ärmellänge: __ cm
+
+📦 Versand mit DHL immer am gleichen Tag, mit DPD/GLS meistens unter 48 Stunden.
+
+#<marke> #<artikel> #vintage #y2k #streetwear ...
+
+Bei Hosen stehen unter den Maßen stattdessen: Bundweite: __ cm, Innenbeinlänge: __ cm, Gesamtlänge: __ cm.
+
+Antworte nur mit diesem JSON:
+{"titel": "der Titel allein", "marke": "Marke oder leer", "artikel": "kurzer Name für die Liste, z. B. Zip-Hoodie grau", "groesse": "M oder __", "text": "die fertige Beschreibung nach der Vorlage, ohne Titel", "einkauf": 12.0 oder null, "versand": 4.5 oder null, "zettel": [Nummern der Bilder, die den Post-it oder Zettel zeigen]}`;
+const DESC_ERR = { not_granted: 'Du hast die KI hier nicht erlaubt. Ohne Erlaubnis gibt es keine Beschreibung.', sampling_disabled: 'Die KI ist für dein Konto hier nicht verfügbar.', rate_limited: 'Gerade zu viele Anfragen. Versuch es in ein paar Minuten nochmal.', session_expired: 'Bitte melde dich neu an.', image_rejected: 'Ein Foto konnte nicht gelesen werden.', refused: 'Die KI wollte zu diesen Fotos nichts schreiben.', invalid_json: 'Die Antwort war unvollständig. Bitte nochmal versuchen.' };
+const OFF = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed', 'images_unavailable'];
+
+function checkBatch(id) {
+  const b = batches.find((x) => x.id === id); if (!b || b.state !== 'wait') return;
+  const ps = photos.filter((p) => p.batch === id);
+  if (ps.some((p) => p.state === 'wait' || p.state === 'run' || p.state === 'staged')) return;
+  if (b.auto) writeDesc(b); else drawDesc(b);
+}
+async function writeDesc(b, again) {
+  const sample = await samplerP;
+  let lim = null; if (sample) try { lim = await sample.limits(); } catch (e) {}
+  if (!sample || !lim || !lim.images) { b.state = 'off'; drawDesc(b); return; }
+  const ok = lim.images.mediaTypes || [], imgs = [], src = [];
+  for (const p of photos.filter((x) => x.batch === b.id)) {
+    const f = ok.includes(p.file.type) && p.file.size <= lim.images.maxInputBytes ? p.file : p.out;
+    if (f) { imgs.push(f); src.push(p); } if (imgs.length >= lim.images.maxCount) break;
+  }
+  if (!imgs.length) { b.state = 'error'; b.err = 'Keine Fotos, die die KI lesen kann.'; drawDesc(b); return; }
+  b.state = 'run'; drawDesc(b);
+  try {
+    const o = { images: imgs }; if (again) o.cache = false;
+    const r = await sample.json(DESC_PROMPT, o);
+    let text = r && typeof r.text === 'string' ? r.text.trim() : '';
+    if (!text) throw { code: 'invalid_json' };
+    let titel = typeof r.titel === 'string' ? r.titel.trim() : '';
+    const l0 = text.split('\n')[0].trim();
+    if (!titel && text.includes('\n\n') && l0.length <= 80) titel = l0;
+    if (titel && l0 === titel) text = text.slice(l0.length).trim();
+    const brand = typeof r.marke === 'string' ? r.marke.trim() : '', size = typeof r.groesse === 'string' ? r.groesse.trim() : '';
+    let name = typeof r.artikel === 'string' && r.artikel.trim() ? r.artikel.trim() : text.split('\n')[0].slice(0, 60);
+    if (size && size !== '__' && !/gr\./i.test(name)) name += ', Gr. ' + size;
+    b.text = text; b.titel = titel; b.state = 'done';
+    const pr = (v) => { const n = typeof v === 'number' ? v : num(v); return n != null && n >= 0 && n < 10000 ? Math.round(n * 100) / 100 : null; };
+    const ek = pr(r.einkauf), vs = pr(r.versand);
+    src.forEach((p) => { p.zettel = false; });
+    if (Array.isArray(r.zettel)) r.zettel.forEach((k) => { const p = src[Number(k)]; if (p) p.zettel = true; });
+    src.forEach(drawCard); updTools();
+    // Direkt in die Artikelliste eintragen (beim Neuschreiben den Artikel aktualisieren)
+    const old = b.itemId && items.find((x) => x.id === b.itemId);
+    const full = (titel ? titel + '\n\n' : '') + text;
+    const it = old ? { ...old, desc: full } : { id: newId(), nr: nextNr(), name, brand: brand || null, status: 'Auf Lager', buy: null, buyShip: null, sell: null, buyDate: today(), sellDate: null, source: null, notes: null, desc: full };
+    if (!thumbOk(it.thumb)) { const f0 = src.find((p) => !p.zettel); if (f0) it.thumb = await makeThumb(f0.out || f0.file); }
+    if (ek != null && (!old || old.buy == null)) it.buy = ek;
+    if (vs != null && (!old || old.buyShip == null)) it.buyShip = vs;
+    b.ek = it.buy; b.vs = it.buyShip;
+    if (await saveItem(it)) { b.itemId = it.id; toast(old ? `Nr. ${it.nr} aktualisiert` : `Nr. ${it.nr} angelegt: ${it.name}`); }
+    else b.saveErr = true;
+  } catch (e) {
+    const c = e && e.code;
+    if (c === 'cancelled') b.state = 'wait';
+    else if (OFF.includes(c)) { b.state = 'off'; b.err = DESC_ERR[c]; }
+    else { b.state = 'error'; b.err = DESC_ERR[c] || 'Die Beschreibung hat nicht geklappt. Bitte nochmal versuchen.'; }
+  }
+  drawDesc(b);
+}
+const CPY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+function drawDesc(b) {
+  const el = document.getElementById(b.id); if (!el) return;
+  const it = b.itemId && items.find((x) => x.id === b.itemId);
+  let h = '<div class="hd"><b>Beschreibung</b>';
+  if (b.state === 'wait' && b.staged) h += '</div><div class="note">Noch nicht gestartet. Stell Boden und Schatten ein und tipp auf „Generieren“.</div>';
+  else if (b.state === 'wait') h += `</div><div class="note">${b.auto ? 'Kommt automatisch, sobald alle Fotos fertig sind. Die KI liest dabei Etikett und Post-it.' : 'Wenn alle Fotos fertig sind, kann die KI die Beschreibung schreiben und den Artikel anlegen.'}</div>${!b.auto ? '<div class="acts"><button class="btn small pri" data-desc="go">Beschreibung schreiben</button></div>' : ''}`;
+  else if (b.state === 'run') h += '</div><div class="note">Die KI schaut sich die Fotos an und schreibt … (ca. 20–60 s)</div>';
+  else if (b.state === 'off') h += `</div><div class="note">${esc(b.err || 'Die automatische Beschreibung ist in dieser Ansicht nicht verfügbar.')}</div>`;
+  else if (b.state === 'error') h += `</div><div class="note">${esc(b.err)}</div><div class="acts"><button class="btn small" data-desc="again">Nochmal</button></div>`;
+  else {
+    h += `<span class="note">${it ? `In der Artikelliste als Nr. ${esc(it.nr)} · ${esc(it.name)}${it.buy != null || it.buyShip != null ? ` · Einkauf ${esc(eur(it.buy || 0))} + Versand ${esc(eur(it.buyShip || 0))} = ${esc(eur(costOf(it)))}` : ''}` : b.saveErr ? 'Konnte nicht in die Liste speichern.' : ''}</span></div>
+    <div class="fld"><div class="fl"><span>Titel</span><button class="cpy" data-desc="copyT" aria-label="Titel kopieren">${CPY}Kopieren</button></div><input class="ti" aria-label="Titel" maxlength="100"></div>
+    <div class="fld"><div class="fl"><span>Beschreibung</span><button class="cpy" data-desc="copy" aria-label="Beschreibung kopieren">${CPY}Kopieren</button></div><textarea aria-label="Beschreibung"></textarea></div>
+    <div class="acts">${it ? `<button class="btn small" data-desc="edit">${it.buy != null ? 'Artikel bearbeiten' : 'Einkaufspreis eintragen'}</button>` : ''}<button class="btn small ghost" data-desc="again">Neu schreiben</button></div>`;
+  }
+  el.innerHTML = h;
+  const ta = el.querySelector('textarea'); if (ta) ta.value = b.text; const ti = el.querySelector('input.ti'); if (ti) ti.value = b.titel || '';
+}
+$('#gal').addEventListener('click', async (e) => {
+  const k = e.target.closest('[data-desc]'); if (!k) return;
+  const b = batches.find((x) => x.id === k.closest('.desc').id); if (!b) return;
+  const a = k.dataset.desc;
+  if (a === 'go' || a === 'again') { if (photos.some((p) => p.batch === b.id && (p.state === 'wait' || p.state === 'run' || p.state === 'staged'))) { toast('Warte, bis alle Fotos fertig sind.'); return; } writeDesc(b, a === 'again'); }
+  else if (a === 'edit') openEdit(b.itemId);
+  else if (a === 'copy' || a === 'copyT') {
+    const ta = k.closest('.desc').querySelector(a === 'copy' ? 'textarea' : 'input.ti');
+    try { await navigator.clipboard.writeText(ta.value); } catch (err) { ta.select(); document.execCommand('copy'); }
+    toast(a === 'copy' ? 'Beschreibung kopiert' : 'Titel kopiert');
+    const o = k.innerHTML; k.classList.add('ok'); k.innerHTML = '✓ Kopiert'; setTimeout(() => { k.classList.remove('ok'); k.innerHTML = o; }, 1500);
+  }
+});
+// Änderungen an der Beschreibung auch im Artikel speichern
+$('#gal').addEventListener('change', (e) => {
+  const ta = e.target.closest('.desc textarea, .desc input.ti'); if (!ta) return;
+  const b = batches.find((x) => x.id === ta.closest('.desc').id); if (!b) return;
+  if (ta.tagName === 'TEXTAREA') b.text = ta.value; else b.titel = ta.value.trim();
+  const it = b.itemId && items.find((x) => x.id === b.itemId);
+  const full = ((b.titel ? b.titel + '\n\n' : '') + (b.text || '')).trim();
+  if (it) saveItem({ ...it, desc: full || null });
+});
+
+/* ---------- Account-Analyse ---------- */
+let anImgs = [], anBusy = false, anCtl = null;
+const AN_PROMPT = `Du hilfst einem Second-Hand-Verkäufer auf Vinted, seinen eigenen Account zu verbessern. Er verkauft vor allem gebrauchte Markenkleidung (z. B. Hoodies, Jacken, Jeans) und fotografiert sie flach auf Betonboden. Du bekommst Screenshots von seinem Profil und von Artikeln, vielleicht einen Link, Text und Zahlen aus seiner Verkaufs-App. Schau dir alles genau an.
+
+Worauf du achtest:
+1. Profil: Bewertungen (Zahl, Schnitt, schlechte Texte zu Versand oder Qualität), Follower, Badge, Bio (Rabatte, Versprechen).
+2. Sortiment: Nische, Marken, Größen.
+3. Titel: Stil-Wörter (Vintage, Y2K, Baggy, Bootcut), festes Format, Größe am Ende.
+4. Fotos: Hintergrund, Einheitlichkeit, erstes Bild, Detailfotos (Logo, Patch, Etikett), Tragefoto bei Jacken, Licht.
+5. Beschreibung: kurzer Steckbrief oben (Zustand, Größe, Maße mit Namen), Versand, Einladung zu Preisvorschlägen, wenige passende Hashtags.
+6. Upload-Rhythmus: in Schüben von 5–10 Teilen.
+
+Was sich bewährt hat:
+- Spezialisierung bringt Follower und Wiederkäufer.
+- Einheitliches Foto-Setup, Markenmerkmal im ersten oder zweiten Bild.
+- Follower-Rabatt in Bio und Beschreibung, Preisvorschläge ausdrücklich erlauben, Favoriten Angebote schicken.
+- Schneller Versand und ehrliche Mängel sind ein Vorteil gegenüber großen Resellern.
+- Nicht machen: Hashtag-Spam mit fremden Marken (kann gegen Vinted-Regeln verstoßen), KI-Titelbilder, Tippfehler.
+
+Ganz wichtig zu Preisen: Du kennst die Marktpreise nicht. Sag nie, dass ein Preis zu hoch oder zu niedrig ist, und nenne keine Zielpreise. Die Preise legt der Verkäufer selbst fest. Wenn Artikel lange online sind oder viele Favoriten, aber keinen Käufer haben, sag nur: Probier, den Preis etwas zu senken, damit du mehr Aufrufe bekommst. Mehr sagst du zu Preisen nicht.
+
+Sei ehrlich: Vinted zeigt verkaufte Artikel nicht öffentlich, und du siehst nur, was auf den Screenshots ist. Erfinde nichts, was du nicht siehst.
+
+Antworte auf Deutsch, kurz und konkret, in ganzen Sätzen, mit diesen Überschriften (mit ## davor):
+## Überblick
+(1–2 Sätze mit den Zahlen, die du siehst)
+## Das machst du gut
+(nummerierte Punkte)
+## Das kannst du verbessern
+(nummerierte Punkte, jeweils mit einem konkreten Beispiel)
+## Deine nächsten Schritte
+(1–3 nummerierte Schritte)
+## Was ich nicht sehen konnte
+(1–2 Sätze)`;
+
+function appStats() {
+  const sold = items.filter((i) => i.sell != null);
+  if (!items.length) return '';
+  const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const days = sold.map((i) => daysBetween(i.buyDate, i.sellDate)).filter((x) => x != null && x >= 0);
+  const br = {}; for (const i of sold) { const b = i.brand || 'ohne Marke'; br[b] = (br[b] || 0) + 1; }
+  const top = Object.entries(br).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([b, n]) => `${b} (${n})`).join(', ');
+  const stock = items.filter(inStock), old = stock.filter((i) => (daysBetween(i.buyDate, today()) || 0) > 30).length;
+  return `Zahlen aus seiner App: ${items.length} Artikel, ${sold.length} verkauft, ${stock.length} noch nicht verkauft (davon ${old} länger als 30 Tage). Durchschnittlich ${avg(days) != null ? Math.round(avg(days)) : '?'} Tage bis zum Verkauf. Meistverkaufte Marken: ${top || '–'}.`;
+}
+// kleine, sichere Darstellung: ## Überschrift, nummerierte und Strich-Listen, Absätze
+function mdLite(t) {
+  const out = []; let list = null;
+  const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  const inl = (x) => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  for (const raw of String(t).split('\n')) {
+    const l = raw.trim(); let m;
+    if (!l) { close(); continue; }
+    if ((m = l.match(/^#{1,4}\s*(.+)$/))) { close(); out.push(`<h3>${inl(m[1])}</h3>`); }
+    else if ((m = l.match(/^\d+[.)]\s+(.+)$/))) { if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; } out.push(`<li>${inl(m[1])}</li>`); }
+    else if ((m = l.match(/^[-•*]\s+(.+)$/))) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${inl(m[1])}</li>`); }
+    else { close(); out.push(`<p>${inl(l)}</p>`); }
+  }
+  close(); return out.join('');
+}
+function showAnalyse(d) {
+  if (!d || !d.text) return;
+  $('#anRes').innerHTML = mdLite(d.text);
+  $('#anWhen').textContent = d.datum ? `Letzte Analyse vom ${dmy4(d.datum)}${d.link ? ' · ' + d.link : ''}` : '';
+}
+function drawShots() {
+  $('#anShots').innerHTML = anImgs.map((f, k) => `<div><img src="${f.url}" alt="Screenshot ${k + 1}"><button type="button" data-rm="${k}" aria-label="Entfernen">×</button></div>`).join('');
+}
+async function addShots(list) {
+  const sample = await samplerP; let lim = null; if (sample) try { lim = await sample.limits(); } catch (e) {}
+  const max = lim && lim.images ? lim.images.maxCount : 10, ok = lim && lim.images ? lim.images.mediaTypes : ['image/jpeg', 'image/png', 'image/webp'];
+  for (const f of list) {
+    if (!/^image\//.test(f.type)) continue;
+    if (!ok.includes(f.type)) { toast('Nur JPG, PNG oder WebP.'); continue; }
+    if (anImgs.length >= max) { toast(`Höchstens ${max} Screenshots.`); break; }
+    anImgs.push({ file: f, url: URL.createObjectURL(f) });
+  }
+  drawShots();
+}
+$('#anPick').onclick = () => $('#anFile').click();
+$('#anFile').addEventListener('change', (e) => { addShots([...e.target.files]); e.target.value = ''; });
+const anDrop = $('#anDrop');
+['dragenter', 'dragover'].forEach((t) => anDrop.addEventListener(t, (e) => { e.preventDefault(); anDrop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => anDrop.addEventListener(t, (e) => { e.preventDefault(); anDrop.classList.remove('over'); }));
+anDrop.addEventListener('drop', (e) => addShots([...e.dataTransfer.files]));
+$('#anShots').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; const k = +b.dataset.rm; URL.revokeObjectURL(anImgs[k].url); anImgs.splice(k, 1); drawShots(); });
+$('#anStop').onclick = () => anCtl && anCtl.abort();
+$('#anGo').onclick = async () => {
+  if (anBusy) return;
+  const link = $('#anLink').value.trim(), extra = $('#anText').value.trim();
+  if (!anImgs.length && !extra) { $('#anNote').textContent = 'Zieh zuerst ein paar Screenshots rein oder kopier Text dazu.'; return; }
+  const sample = await samplerP;
+  if (!sample) { $('#anNote').textContent = 'Die Analyse ist in dieser Ansicht nicht verfügbar.'; return; }
+  let lim = null; try { lim = await sample.limits(); } catch (e) {}
+  if (anImgs.length && !(lim && lim.images)) { $('#anNote').textContent = 'Screenshots an die KI schicken ist hier nicht möglich.'; return; }
+  const prompt = AN_PROMPT + (link ? `\n\nLink zu seinem Profil (nur zur Info, du kannst ihn nicht öffnen): ${link}` : '') + ($('#anData').checked && appStats() ? '\n\n' + appStats() : '') + (extra ? '\n\nText vom Verkäufer:\n' + extra.slice(0, 8000) : '') + `\n\nEs sind ${anImgs.length} Screenshots dabei.`;
+  anBusy = true; anCtl = new AbortController(); $('#anGo').disabled = true; $('#anStop').hidden = false; $('#anNote').textContent = '';
+  $('#anRes').innerHTML = '<p class="note">Die KI schaut sich deinen Account an … (ca. 30–90 s)</p>';
+  try {
+    const o = { signal: anCtl.signal, cache: false, onText: ({ text }) => { $('#anRes').innerHTML = mdLite(text); } };
+    if (anImgs.length) o.images = anImgs.map((x) => x.file);
+    const { text } = await sample(prompt, o);
+    $('#anRes').innerHTML = mdLite(text);
+    const d = { text, datum: today(), link: link || null };
+    $('#anWhen').textContent = `Analyse vom ${dmy4(d.datum)}`;
+    if (col) { try { await col.doc('_analyse').set(d); } catch (e) {} }
+  } catch (e) {
+    const c = e && e.code;
+    if (c === 'cancelled') { if (e.text) $('#anRes').innerHTML = mdLite(e.text); $('#anNote').textContent = 'Gestoppt.'; }
+    else { if (e && e.text) $('#anRes').innerHTML = mdLite(e.text); else $('#anRes').innerHTML = ''; $('#anNote').textContent = DESC_ERR[c] || 'Die Analyse hat nicht geklappt. Bitte nochmal versuchen.'; }
+  } finally { anBusy = false; $('#anGo').disabled = false; $('#anStop').hidden = true; }
+};
+
+/* ---------- Abgleich (Gmail + Profil, nur lesen) ---------- */
+let abState = { seen: [] }, vor = [], pfImgs = [];
+const norm = (t) => String(t || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim();
+const STOP = new Set(['gr', 'groesse', 'size', 'und', 'mit', 'der', 'die', 'das', 'in', 'vintage', 'neu', 'top']);
+const toks = (t) => new Set(norm(t).split(' ').filter((w) => w.length > 1 && !STOP.has(w)));
+function matchScore(it, title) {
+  const a = toks((it.brand || '') + ' ' + it.name), b = toks(title);
+  if (!a.size || !b.size) return 0;
+  let n = 0; for (const w of a) if (b.has(w)) n++;
+  return n / Math.min(a.size, b.size);
+}
+function bestItem(title, pool) {
+  let best = null, sc = 0;
+  for (const it of pool) { const x = matchScore(it, title); if (x > sc) { sc = x; best = it; } }
+  return sc >= 0.5 ? best : null;
+}
+const openItems = () => items.filter((i) => i.sell == null);
+async function saveAb() { if (col) { try { await col.doc('_abgleich').set({ seen: abState.seen.slice(-500), gmailBis: today() }); } catch (e) {} } }
+
+const MCP_ERR = { popup_blocked: 'Das Google-Fenster wurde blockiert. Erlaube Pop-ups für diese Seite und tipp nochmal.', cancelled: 'Gmail-Verbindung abgebrochen.', not_granted: 'Ohne Erlaubnis für Gmail geht das nicht. Tipp nochmal und setz den Haken bei „E-Mails lesen“.', user_mismatch: 'Bitte wähl im Google-Fenster dasselbe Konto, mit dem du angemeldet bist.', needs_reauth: 'Gmail muss neu verbunden werden: Einstellungen → Connectors.', server_not_connected: 'Gmail ist nicht verbunden. Verbinde es unter Einstellungen → Connectors.', selection_required: 'Du hast mehrere Gmail-Verbindungen. Bitte wähl eine aus.', not_in_manifest: 'Du hast Gmail für diese App nicht erlaubt.', blocked_by_policy: 'Gmail ist hier nicht verfügbar.', approval_required: 'Die App braucht deine Erlaubnis für Gmail. Tipp nochmal auf „Gmail prüfen“ und erlaube es.', server_unavailable: 'Gmail antwortet gerade nicht. Versuch es gleich nochmal.', held_export: 'Gmail ist in dieser Ansicht nicht verfügbar.' };
+function parseSale(body) {
+  const b = String(body || '');
+  const t = b.match(/Dein Verkauf von (.+?) wurde erfolgreich abgeschlossen/);
+  if (!t) return null;
+  const d = b.match(/Datum:\s*(\d{2})\.(\d{2})\.(\d{4})/);
+  const pr = b.match(/Für Artikel erhalten:[\s|]*([\d.]+,\d{2})\s*€/);
+  return { title: t[1].trim(), date: d ? `${d[3]}-${d[2]}-${d[1]}` : today(), price: pr ? num(pr[1]) : null };
+}
+$('#gmGo').onclick = async () => {
+  const note = $('#gmNote'), btn = $('#gmGo');
+  const mcp = window.claude ? await claude.use('mcp').catch(() => null) : null;
+  if (!mcp) { note.textContent = 'Gmail ist in dieser Ansicht nicht verfügbar.'; return; }
+  btn.disabled = true; note.textContent = 'Suche Vinted-Mails …';
+  try {
+    const opn = openItems();
+    const from = opn.map((i) => i.buyDate).filter(Boolean).sort()[0] || (() => { const d = new Date(); d.setDate(d.getDate() - 90); return d.toISOString().slice(0, 10); })();
+    const q = `from:no-reply@vinted.de subject:(Transaktion abgeschlossen) after:${from.replace(/-/g, '/')}`;
+    const res = await mcp.callTool('Gmail', 'search_threads', { query: q, pageSize: 50, view: 'THREAD_VIEW_IDS_ONLY' });
+    const threads = ((res.payload && res.payload.threads) || []).map((t) => t.id);
+    const found = [];
+    for (let k = 0; k < threads.length; k++) {
+      note.textContent = `Lese Mail ${k + 1} von ${threads.length} …`;
+      const th = (await mcp.callTool('Gmail', 'get_thread', { threadId: threads[k], messageFormat: 'PLAIN_TEXT' })).payload || {};
+      for (const m of th.messages || []) {
+        if (abState.seen.includes(m.id)) continue;
+        const sale = parseSale(m.plaintextBody || m.snippet);
+        if (sale) found.push({ ...sale, mailId: m.id });
+      }
+    }
+    const pool = opn.slice(); const props = [];
+    for (const f of found) {
+      const it = bestItem(f.title, pool); if (it) pool.splice(pool.indexOf(it), 1);
+      props.push({ kind: 'sold', title: f.title, date: f.date, price: f.price, mailId: f.mailId, itemId: it ? it.id : '', on: !!it });
+    }
+    note.textContent = found.length ? `${found.length} neue Verkaufsmail${found.length === 1 ? '' : 's'} gefunden.` : 'Keine neuen Verkaufsmails gefunden. Falls du sicher verkauft hast: In Vinted unter Einstellungen → Benachrichtigungen die E-Mails einschalten.';
+    showVor(props, 'Aus Gmail. Prüf die Zuordnung und tipp dann auf „Ausgewählte übernehmen“. Der Betrag ist das, was Vinted dir für den Artikel gutgeschrieben hat.');
+  } catch (e) {
+    note.textContent = MCP_ERR[e && e.code] || (e && e.code === 'tool_error' ? 'Gmail hat einen Fehler gemeldet: ' + (e.message || '') : 'Gmail konnte nicht gelesen werden. Versuch es nochmal.');
+  } finally { btn.disabled = false; }
+};
+
+// Profil: Text oder Screenshots -> KI listet die Inserate
+function drawPf() { $('#pfShots').innerHTML = pfImgs.map((f, k) => `<div><img src="${f.url}" alt="Screenshot ${k + 1}"><button type="button" data-rm="${k}" aria-label="Entfernen">×</button></div>`).join(''); }
+async function addPf(list) { for (const f of list) { if (/^image\/(jpeg|png|webp)$/.test(f.type) && pfImgs.length < 10) pfImgs.push({ file: f, url: URL.createObjectURL(f) }); } drawPf(); }
+$('#pfPick').onclick = () => $('#pfFile').click();
+$('#pfFile').addEventListener('change', (e) => { addPf([...e.target.files]); e.target.value = ''; });
+const pfDrop = $('#pfDrop');
+['dragenter', 'dragover'].forEach((t) => pfDrop.addEventListener(t, (e) => { e.preventDefault(); pfDrop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => pfDrop.addEventListener(t, (e) => { e.preventDefault(); pfDrop.classList.remove('over'); }));
+pfDrop.addEventListener('drop', (e) => addPf([...e.dataTransfer.files]));
+$('#pfShots').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; const k = +b.dataset.rm; URL.revokeObjectURL(pfImgs[k].url); pfImgs.splice(k, 1); drawPf(); });
+$('#pfGo').onclick = async () => {
+  const note = $('#pfNote'), txt = $('#pfText').value.trim();
+  if (!txt && !pfImgs.length) { note.textContent = 'Füg zuerst dein Profil ein oder zieh Screenshots rein.'; return; }
+  const sample = await samplerP; if (!sample) { note.textContent = 'Der Abgleich ist in dieser Ansicht nicht verfügbar.'; return; }
+  const opn = openItems();
+  const prompt = `Unten ist der Inhalt einer Vinted-Profilseite (kopierter Text und/oder Screenshots). Liste jedes Inserat, das dort zum Verkauf steht, mit Titel und Preis. Ignoriere Menüs, Bewertungen und Artikel, die als "Verkauft" markiert sind.
+Ordne jedem Inserat, wenn es eindeutig passt, einen Artikel aus dieser Liste zu (Nummer nr), sonst null:
+${opn.map((i) => `nr ${i.nr}: ${i.brand ? i.brand + ' ' : ''}${i.name}`).join('\n') || '(keine)'}
+
+Antworte nur mit JSON: {"inserate": [{"titel": "…", "preis": "12,00 €", "nr": 5 oder null}], "vollstaendig": true oder false}
+"vollstaendig" ist true, wenn die Seite alle Inserate des Profils zu zeigen scheint (z. B. stimmt die Artikelanzahl im Profil mit der Liste überein).
+
+Profilseite:
+${txt.slice(0, 60000)}`;
+  $('#pfGo').disabled = true; note.textContent = 'Die KI liest dein Profil … (ca. 20–60 s)';
+  try {
+    const o = { cache: false }; if (pfImgs.length) o.images = pfImgs.map((x) => x.file);
+    const r = await sample.json(prompt, o);
+    const ins = Array.isArray(r && r.inserate) ? r.inserate : [];
+    const full = !!(r && r.vollstaendig);
+    const props = [], hit = new Set();
+    for (const x of ins) {
+      const it = opn.find((i) => i.nr === Number(x.nr)) || null;
+      if (it) hit.add(it.id);
+      if (it && it.status === 'Online') continue;   // schon richtig
+      props.push({ kind: 'online', title: String(x.titel || ''), price: String(x.preis || ''), itemId: it ? it.id : '', on: !!it });
+    }
+    for (const it of opn.filter((i) => i.status === 'Online' && !hit.has(i.id))) {
+      props.push({ kind: 'gone', title: `${it.brand ? it.brand + ' · ' : ''}${it.name}`, itemId: it.id, on: full });
+    }
+    note.textContent = `${ins.length} Inserate erkannt.` + (full ? '' : ' Die Seite wirkt unvollständig, deshalb sind „nicht mehr online“-Vorschläge nicht vorausgewählt.');
+    showVor(props, 'Aus deinem Profil. „Nicht mehr online“ heißt meistens verkauft. Der Artikel bekommt dann das gelbe ! und du trägst den Preis ein.');
+  } catch (e) {
+    note.textContent = DESC_ERR[e && e.code] || 'Der Abgleich hat nicht geklappt. Bitte nochmal versuchen.';
+  } finally { $('#pfGo').disabled = false; }
+};
+
+function showVor(props, txt) {
+  vor = props; $('#vor').hidden = !props.length; $('#vorNote').textContent = txt;
+  const opts = (sel) => '<option value="">– nicht zuordnen –</option>' + items.filter((i) => i.sell == null || i.id === sel).sort((a, b) => b.nr - a.nr).map((i) => `<option value="${esc(i.id)}"${i.id === sel ? ' selected' : ''}>Nr. ${esc(i.nr)} · ${esc(i.brand ? i.brand + ' ' : '')}${esc(i.name)}</option>`).join('');
+  const what = (v) => v.kind === 'sold' ? `<span class="tag2 t-sold">Verkauft</span> ${esc(dmy(v.date))}${v.price != null ? ' · ' + esc(eur(v.price)) : ' · Preis fehlt'}` : v.kind === 'online' ? '<span class="tag2 t-on">Auf Online setzen</span>' : '<span class="tag2 t-gone">Nicht mehr online → verkauft, Preis fehlt</span>';
+  $('#vorTb').innerHTML = props.map((v, k) => `<tr><td><input type="checkbox" data-k="${k}"${v.on ? ' checked' : ''} aria-label="Übernehmen"></td><td>${esc(v.title)}${v.kind === 'online' && v.price ? ` <span class="note">${esc(v.price)}</span>` : ''}</td><td>${what(v)}</td><td>${v.kind === 'gone' ? '' : `<select data-s="${k}">${opts(v.itemId)}</select>`}</td></tr>`).join('');
+}
+$('#vorTb').addEventListener('change', (e) => {
+  const c = e.target.closest('[data-k]'); if (c) vor[+c.dataset.k].on = c.checked;
+  const s = e.target.closest('[data-s]'); if (s) { const v = vor[+s.dataset.s]; v.itemId = s.value; v.on = !!s.value; $(`[data-k="${s.dataset.s}"]`).checked = v.on; }
+});
+$('#vorNo').onclick = () => { for (const v of vor) if (v.mailId && !abState.seen.includes(v.mailId)) abState.seen.push(v.mailId); saveAb(); showVor([], ''); };
+$('#vorGo').onclick = async () => {
+  let n = 0;
+  for (const v of vor) {
+    if (v.mailId && !abState.seen.includes(v.mailId)) abState.seen.push(v.mailId);
+    if (!v.on || !v.itemId) continue;
+    const old = items.find((x) => x.id === v.itemId); if (!old) continue;
+    const it = { ...old };
+    if (v.kind === 'sold') { it.status = 'Verkauft'; it.sellDate = v.date; it.sell = v.price; }
+    else if (v.kind === 'online') { if (it.status === 'Auf Lager') it.status = 'Online'; }
+    else { it.status = 'Verkauft'; it.sell = null; it.sellDate = today(); }
+    if (await saveItem(it)) n++;
+  }
+  await saveAb(); showVor([], ''); toast(`${n} Artikel aktualisiert`);
+};
+$$('[data-plan]').forEach((b) => b.addEventListener('click', () => toast(`${b.dataset.plan}: Die Bezahlung kommt bald.`)));
+
+/* ---------- KI-Coach ---------- */
+let wissen = [], chat = [], coBusy = false, coLoaded = false, coCtl = null, coImgs = [];
+const CO_BASE = `Du bist der KI-Coach in einer App für Vinted-Reseller. Der Nutzer kauft gebrauchte Kleidung günstig ein (Flohmarkt, Second-Hand-Läden, Vinted, Kleinanzeigen) und verkauft sie auf Vinted weiter. Antworte auf Deutsch, locker und direkt (duzen), kurz und konkret, mit Schritten, die er sofort umsetzen kann. Nutze ## Überschriften, nummerierte Listen oder - Listen, wenn es hilft. Kein langes Drumherum.
+
+Dein Grundwissen zu Vinted-Reselling:
+- Fotos sind das Wichtigste: Artikel glatt, flach von oben, ruhiger Untergrund (z. B. Beton), Tageslicht, erstes Foto zeigt den ganzen Artikel, danach Rückseite, Details, Etikett, Mängel ehrlich zeigen. Einheitlicher Look im ganzen Profil wirkt professionell.
+- Titel: Marke + Artikel + Farbe + Größe, dazu 1–2 Suchwörter (z. B. Vintage, Y2K, Oversized). Keine Fantasie-Titel.
+- Beschreibung: kurz, Maße flach gemessen (Länge, Achsel zu Achsel, Ärmel bzw. Bund, Innenbein), Zustand ehrlich, Versandinfo, passende Hashtags.
+- Mehr Aufrufe: regelmäßig neue Artikel einstellen (zu Zeiten, in denen viele online sind, z. B. abends und am Wochenende), Favoriten nutzen und Interessenten Angebote schicken, Artikel aktuell halten, schnell antworten, schnell versenden. Bündel-Rabatte anbieten.
+- Preise: Du kennst die aktuellen Marktpreise NICHT. Nenne nie einen konkreten Preis als „richtig“ und sag nie, ein Preis sei zu hoch oder zu niedrig. Wenn es um Preise geht: Er soll verkaufte Vergleichsartikel auf Vinted anschauen; wenn ein Artikel lange liegt, kann er den Preis etwas senken, um mehr Aufrufe zu bekommen. Gewinn = Verkaufspreis minus Einkauf minus Versand beim Einkauf.
+- Einkauf: auf Marke, Zustand, Material und Nachfrage achten, Fakes erkennen (Etiketten, Nähte, Logos), lieber wenige gute Teile als viel Masse.
+- Vinted-Regeln: keine Bots, keine automatischen Käufe oder Massennachrichten, keine Zahlung außerhalb von Vinted. Das kann zur Sperre führen. Rate davon immer ab.
+- Bewertungen und schneller Versand bauen Vertrauen auf. Seriöses Profilbild und kurze Bio helfen.
+Wenn du etwas nicht sicher weißt (z. B. aktuelle Gebühren oder Regeln), sag das ehrlich und empfiehl, in der Vinted-Hilfe nachzusehen.`;
+function coSystem() {
+  let t = CO_BASE;
+  if (wissen.length) t += '\n\nZusätzliches Wissen, das der Nutzer dir beigebracht hat (hat Vorrang vor deinem Grundwissen, außer bei den Regeln zu Preisen und Bots):\n' + wissen.map((w, k) => `${k + 1}. ${w.titel}: ${w.text}`).join('\n').slice(0, 40000);
+  const st = appStats(); if (st) t += '\n\n' + st;
+  return t;
+}
+function drawChat(live) {
+  const box = $('#coMsgs');
+  if (!chat.length && !live) {
+    box.innerHTML = `<div class="hello"><b>Frag mich alles zu Vinted</b>Fotos, Titel, mehr Aufrufe, Einkauf, Versand … Du kannst auch Screenshots anhängen.<div class="sugg">${['Wie bekomme ich mehr Aufrufe?', 'Was soll ich bei einem Artikel tun, der seit Wochen liegt?', 'Wie erkenne ich Fakes beim Einkauf?', 'Schreib mir eine gute Bio fürs Profil'].map((q) => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`;
+    return;
+  }
+  const all = live ? chat.concat([{ role: 'assistant', content: live }]) : chat;
+  box.innerHTML = all.map((m) => m.role === 'user' ? `<div class="msg u">${esc(m.content)}${m.imgs ? `<div class="note" style="color:#dbeafe">${esc(m.imgs)} Bild${m.imgs > 1 ? 'er' : ''} angehängt</div>` : ''}</div>` : `<div class="msg a">${mdLite(m.content)}</div>`).join('');
+  box.scrollTop = box.scrollHeight;
+}
+async function saveChat() { if (col) { try { await col.doc('_chat').set({ msgs: chat.slice(-40) }); } catch (e) {} } }
+function drawCoImgs() { $('#coImgs').innerHTML = coImgs.map((x, k) => `<img src="${x.url}" alt="Anhang ${k + 1}" data-k="${k}" title="Antippen zum Entfernen">`).join(''); }
+$('#coPick').onclick = () => $('#coFile').click();
+$('#coFile').addEventListener('change', (e) => { for (const f of e.target.files) if (/^image\/(jpeg|png|webp)$/.test(f.type) && coImgs.length < 6) coImgs.push({ file: f, url: URL.createObjectURL(f) }); e.target.value = ''; drawCoImgs(); });
+$('#coImgs').addEventListener('click', (e) => { const i = e.target.closest('[data-k]'); if (!i) return; const k = +i.dataset.k; URL.revokeObjectURL(coImgs[k].url); coImgs.splice(k, 1); drawCoImgs(); });
+$('#coMsgs').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (b) { $('#coIn').value = b.dataset.q; $('#coForm').requestSubmit(); } });
+const coIn = $('#coIn');
+coIn.addEventListener('input', () => { coIn.style.height = 'auto'; coIn.style.height = Math.min(160, coIn.scrollHeight) + 'px'; });
+coIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !MOBIL) { e.preventDefault(); $('#coForm').requestSubmit(); } });
+$('#coNew').onclick = () => { if (coBusy) return; chat = []; drawChat(); saveChat(); };
+$('#coStop').onclick = () => coCtl && coCtl.abort();
+$('#coForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const q = coIn.value.trim(); if (!q || coBusy) return;
+  const sample = await samplerP; if (!sample) { toast('Die KI ist in dieser Ansicht nicht verfügbar.'); return; }
+  const imgs = coImgs.map((x) => x.file);
+  chat.push({ role: 'user', content: q, imgs: imgs.length || undefined }); coIn.value = ''; coIn.style.height = 'auto';
+  coImgs.forEach((x) => URL.revokeObjectURL(x.url)); coImgs = []; drawCoImgs();
+  coBusy = true; $('#coSend').hidden = true; $('#coStop').hidden = false; drawChat('…');
+  const hist = chat.slice(-20).map((m) => ({ role: m.role, content: m.content }));
+  if (hist[0].role !== 'user') hist.shift();
+  hist[0] = { role: 'user', content: coSystem() + '\n\n---\nNachricht des Nutzers:\n' + hist[0].content };
+  coCtl = new AbortController();
+  let ans = '';
+  try {
+    const o = { signal: coCtl.signal, cache: false, onText: ({ text }) => { ans = text; drawChat(text); } };
+    if (imgs.length) o.images = imgs;
+    const r = await sample(hist, o);
+    ans = (r && r.text) || ans;
+  } catch (err) {
+    const c = err && err.code;
+    ans = (err && err.text) || ans;
+    if (c !== 'cancelled') ans = (ans ? ans + '\n\n' : '') + (DESC_ERR[c] || 'Das hat nicht geklappt. Bitte nochmal versuchen.');
+  }
+  if (ans) chat.push({ role: 'assistant', content: ans });
+  coBusy = false; $('#coSend').hidden = false; $('#coStop').hidden = true; drawChat(); saveChat();
+});
+
+// Wissen: Text oder Video
+function drawWissen() {
+  $('#coWis').textContent = wissen.length ? `kennt ${wissen.length} Lektion${wissen.length === 1 ? '' : 'en'} von dir` : '';
+  $('#wList').innerHTML = wissen.length ? wissen.slice().reverse().map((w) => `<li><button class="x" type="button" data-wdel="${esc(w.id)}" aria-label="Löschen">×</button><b>${esc(w.titel)}</b><span class="note">${esc(w.quelle || 'Text')} · ${esc(dmy(w.datum))}</span><details><summary>Anzeigen</summary><div style="white-space:pre-wrap;margin-top:6px">${esc(w.text)}</div></details></li>`).join('') : '<li class="note">Noch nichts. Füg ein Video oder einen Text hinzu.</li>';
+}
+async function saveWissen() { if (!col) { toast('Speichern geht hier nicht.'); return false; } try { await col.doc('_wissen').set({ eintraege: wissen.slice(-150) }); return true; } catch (e) { toast('Konnte nicht speichern.'); return false; } }
+let wVideo = null;
+const wOpen = (titel, text, quelle) => { $('#wForm').hidden = false; $('#wTitel').value = titel || ''; $('#wText').value = text || ''; wVideo = quelle || null; $('#wTitel').focus(); };
+$('#wTxt').onclick = () => wOpen('', '', null);
+$('#wCancel').onclick = () => { $('#wForm').hidden = true; $('#wNote').textContent = ''; };
+$('#wSave').onclick = async () => {
+  const titel = $('#wTitel').value.trim(), text = $('#wText').value.trim();
+  if (!titel || !text) { $('#wNote').textContent = 'Titel und Text ausfüllen.'; return; }
+  wissen.push({ id: newId(), titel: titel.slice(0, 120), text: text.slice(0, 6000), quelle: wVideo || 'Text', datum: today() });
+  if (await saveWissen()) { $('#wForm').hidden = true; $('#wNote').textContent = 'Gespeichert. Die KI nutzt das ab jetzt.'; drawWissen(); }
+};
+$('#wList').addEventListener('click', async (e) => { const b = e.target.closest('[data-wdel]'); if (!b) return; wissen = wissen.filter((w) => w.id !== b.dataset.wdel); drawWissen(); await saveWissen(); });
+$('#wVid').onclick = () => $('#wVidFile').click();
+async function videoFrames(file, n) {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
+  const url = URL.createObjectURL(file); v.src = url;
+  await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('video')); setTimeout(() => rej(new Error('timeout')), 20000); });
+  const dur = isFinite(v.duration) ? v.duration : 0; if (!dur) throw new Error('video');
+  const sc = Math.min(1, 900 / Math.max(v.videoWidth || 900, v.videoHeight || 900));
+  const cv = document.createElement('canvas'); cv.width = Math.round((v.videoWidth || 720) * sc); cv.height = Math.round((v.videoHeight || 1280) * sc);
+  const cx = cv.getContext('2d'), out = [];
+  for (let k = 0; k < n; k++) {
+    const t = dur * (k + 0.5) / n;
+    await new Promise((res) => { v.onseeked = res; v.currentTime = t; setTimeout(res, 4000); });
+    cx.drawImage(v, 0, 0, cv.width, cv.height);
+    out.push(await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.8)));
+  }
+  URL.revokeObjectURL(url);
+  return { frames: out.filter(Boolean), dur };
+}
+$('#wVidFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const note = $('#wNote'), sample = await samplerP;
+  if (!sample) { note.textContent = 'Die KI ist in dieser Ansicht nicht verfügbar.'; return; }
+  note.textContent = 'Video wird gelesen …';
+  try {
+    let lim = null; try { lim = await sample.limits(); } catch (er) {}
+    const max = lim && lim.images ? Math.min(10, lim.images.maxCount) : 0;
+    if (!max) { note.textContent = 'Die KI kann hier keine Bilder ansehen.'; return; }
+    const { frames, dur } = await videoFrames(f, max);
+    note.textContent = `Die KI schaut sich ${frames.length} Bilder aus dem Video an …`;
+    const r = await sample.json(`Das sind ${frames.length} Standbilder (gleichmäßig verteilt) aus einem ${Math.round(dur)} Sekunden langen Video zum Thema Vinted-Reselling (z. B. TikTok oder Reel). Lies allen Text im Bild (Untertitel, Einblendungen) und schau, was gezeigt wird. Fasse zusammen, was ein Vinted-Reseller daraus lernen kann: konkrete Tipps als kurze Stichpunkte. Erfinde nichts, was nicht zu sehen oder zu lesen ist. Wenn kaum etwas zu erkennen ist, sag das. Antworte nur mit JSON: {"titel": "kurzer Titel", "text": "- Tipp 1\\n- Tipp 2 ...", "wenig": true oder false}`, { images: frames, cache: false });
+    const titel = r && typeof r.titel === 'string' ? r.titel : f.name, text = r && typeof r.text === 'string' ? r.text : '';
+    wOpen(titel, text + (r && r.wenig ? '\n\n(Im Video war wenig Text zu sehen. Ergänze hier, was gesagt wird.)' : ''), 'Video: ' + f.name.slice(0, 60));
+    note.textContent = 'Prüf die Zusammenfassung, ergänze, was im Video gesagt wird, und tipp auf „Speichern“.';
+  } catch (er) {
+    note.textContent = er && er.code ? (DESC_ERR[er.code] || 'Das Video konnte nicht ausgewertet werden.') : 'Dieses Video kann der Browser nicht öffnen. Probier MP4 oder MOV.';
+  }
+});
+drawChat(); drawWissen();
+$('#pickBtn').onclick = () => $('#pick').click();
+$('#pick').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (e) => addFiles([...e.dataTransfer.files]));
+
+route(); render(); startDb();
+}
+</script>
+</body>
+</html>
