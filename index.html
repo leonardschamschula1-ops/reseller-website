@@ -560,7 +560,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <div class="opt">
           <label class="toggle"><input type="checkbox" id="nah"> Nahaufnahme (gröbere Betonkörnung)</label>
           <label class="toggle"><input type="checkbox" id="neutral" checked> Gelbstich entfernen</label>
-          <label class="toggle"><input type="checkbox" id="autoDesc" checked> Danach Beschreibung schreiben und Artikel anlegen</label>
+          <label class="toggle"><input type="checkbox" id="autoDesc" checked> Danach Beschreibung schreiben</label>
+          <label class="toggle"><input type="checkbox" id="addItem" checked> Zu Artikeln hinzufügen</label>
         </div>
         <p class="note">Der Boden wird auf deinem Gerät getauscht. Nur für die Beschreibung schaut sich die KI die Fotos an. Neue Einstellungen gelten für neue Fotos, oder tippe bei einem Foto auf „Neu“.</p>
       </div>
@@ -1436,7 +1437,7 @@ $('#genBtn').onclick = () => {
   const o = { ...opts, nah: $('#nah').checked, neutral: $('#neutral').checked };
   photos.filter((p) => p.state === 'staged').forEach((p) => { p.state = 'wait'; p.opts = { ...o }; drawCard(p); });
   const early = batches.filter((b) => b.staged);
-  early.forEach((b) => { b.staged = false; b.auto = $('#autoDesc').checked; drawDesc(b); });
+  early.forEach((b) => { b.staged = false; b.auto = $('#autoDesc').checked; b.add = $('#addItem').checked; drawDesc(b); });
   updTools(); if (!busy) next();
   // Beschreibung sofort starten: so wird der Post-it erkannt, bevor er freigestellt wird
   early.filter((b) => b.auto && b.state === 'wait').forEach((b) => writeDesc(b));
@@ -1498,6 +1499,19 @@ async function kiJpeg(file) {
     return await new Promise((res) => c.toBlob((x) => res(x), 'image/jpeg', 0.88));
   } catch (e) { return null; }
 }
+// Ergebnis der Beschreibung als Artikel anlegen bzw. aktualisieren
+async function addBatchItem(b) {
+  const { titel, text, name, brand, ek, vs, src } = b.res;
+  const old = b.itemId && items.find((x) => x.id === b.itemId);
+  const full = (titel ? titel + '\n\n' : '') + text;
+  const it = old ? { ...old, desc: full } : { id: newId(), nr: nextNr(), name, brand: brand || null, status: 'Auf Lager', buy: null, buyShip: null, sell: null, buyDate: today(), sellDate: null, source: null, notes: null, desc: full };
+  if (!thumbOk(it.thumb)) { const f0 = src.find((p) => !p.zettel); if (f0) { it.thumb = await makeThumb(f0.out || f0.file); if (f0.state !== 'done') b.thumbPid = f0.id; } }
+  if (ek != null && (!old || old.buy == null)) it.buy = ek;
+  if (vs != null && (!old || old.buyShip == null)) it.buyShip = vs;
+  b.ek = it.buy; b.vs = it.buyShip;
+  if (await saveItem(it)) { b.itemId = it.id; b.saveErr = false; toast(old ? `Nr. ${it.nr} aktualisiert` : `Nr. ${it.nr} angelegt: ${it.name}`); }
+  else b.saveErr = true;
+}
 async function writeDesc(b, again) {
   if (b.state === 'run') return;   // läuft schon (sonst kommt die Beschreibung doppelt)
   b.state = 'run'; drawDesc(b);
@@ -1534,15 +1548,9 @@ async function writeDesc(b, again) {
     if (Array.isArray(r.zettel)) r.zettel.forEach((k) => { const p = src[Number(k)]; if (p) p.zettel = true; });
     src.forEach((p) => { if (p.zettel && p.state === 'wait') zettelDone(p); }); src.forEach(drawCard); updTools();
     // Direkt in die Artikelliste eintragen (beim Neuschreiben den Artikel aktualisieren)
-    const old = b.itemId && items.find((x) => x.id === b.itemId);
-    const full = (titel ? titel + '\n\n' : '') + text;
-    const it = old ? { ...old, desc: full } : { id: newId(), nr: nextNr(), name, brand: brand || null, status: 'Auf Lager', buy: null, buyShip: null, sell: null, buyDate: today(), sellDate: null, source: null, notes: null, desc: full };
-    if (!thumbOk(it.thumb)) { const f0 = src.find((p) => !p.zettel); if (f0) { it.thumb = await makeThumb(f0.out || f0.file); if (f0.state !== 'done') b.thumbPid = f0.id; } }
-    if (ek != null && (!old || old.buy == null)) it.buy = ek;
-    if (vs != null && (!old || old.buyShip == null)) it.buyShip = vs;
-    b.ek = it.buy; b.vs = it.buyShip;
-    if (await saveItem(it)) { b.itemId = it.id; toast(old ? `Nr. ${it.nr} aktualisiert` : `Nr. ${it.nr} angelegt: ${it.name}`); }
-    else b.saveErr = true;
+    b.res = { titel, text, name, brand, ek, vs, src };
+    if (b.add === false && !b.itemId) { b.ek = ek; b.vs = vs; }
+    else await addBatchItem(b);
   } catch (e) {
     const c = e && e.code;
     if (c === 'cancelled') b.state = 'wait';
@@ -1562,7 +1570,7 @@ function drawDesc(b) {
   else if (b.state === 'off') h += `</div><div class="note">${esc(b.err || 'Die automatische Beschreibung ist in dieser Ansicht nicht verfügbar.')}</div>`;
   else if (b.state === 'error') h += `</div><div class="note">${esc(b.err)}</div><div class="acts"><button class="btn small" data-desc="again">Nochmal</button></div>`;
   else {
-    h += `<span class="note">${it ? `In der Artikelliste als Nr. ${esc(it.nr)} · ${esc(it.name)}${it.buy != null || it.buyShip != null ? ` · Einkauf ${esc(eur(it.buy || 0))} + Versand ${esc(eur(it.buyShip || 0))} = ${esc(eur(costOf(it)))}` : ''}` : b.saveErr ? 'Konnte nicht in die Liste speichern.' : ''}</span></div>
+    h += `<span class="note">${it ? `In der Artikelliste als Nr. ${esc(it.nr)} · ${esc(it.name)}${it.buy != null || it.buyShip != null ? ` · Einkauf ${esc(eur(it.buy || 0))} + Versand ${esc(eur(it.buyShip || 0))} = ${esc(eur(costOf(it)))}` : ''}` : b.saveErr ? 'Konnte nicht in die Liste speichern.' : b.add === false ? 'Nicht in der Artikelliste. <button class="btn small" type="button" data-desc="add" style="margin-left:6px">Doch hinzufügen</button>' : ''}</span></div>
     <div class="fld"><div class="fl"><span>Titel</span><button class="cpy" data-desc="copyT" aria-label="Titel kopieren">${CPY}Kopieren</button></div><input class="ti" aria-label="Titel" maxlength="100"></div>
     <div class="fld"><div class="fl"><span>Beschreibung</span><button class="cpy" data-desc="copy" aria-label="Beschreibung kopieren">${CPY}Kopieren</button></div><textarea aria-label="Beschreibung"></textarea></div>
     <div class="acts">${it ? `<button class="btn small" data-desc="edit">${it.buy != null ? 'Artikel bearbeiten' : 'Einkaufspreis eintragen'}</button>` : ''}<button class="btn small ghost" data-desc="again">Neu schreiben</button></div>`;
@@ -1576,6 +1584,7 @@ $('#gal').addEventListener('click', async (e) => {
   const a = k.dataset.desc;
   if (a === 'go' || a === 'again') { if (photos.some((p) => p.batch === b.id && (p.state === 'wait' || p.state === 'run' || p.state === 'staged'))) { toast('Warte, bis alle Fotos fertig sind.'); return; } writeDesc(b, a === 'again'); }
   else if (a === 'edit') openEdit(b.itemId);
+  else if (a === 'add') { if (b.res) { b.add = true; await addBatchItem(b); drawDesc(b); } }
   else if (a === 'copy' || a === 'copyT') {
     const ta = k.closest('.desc').querySelector(a === 'copy' ? 'textarea' : 'input.ti');
     try { await navigator.clipboard.writeText(ta.value); } catch (err) { ta.select(); document.execCommand('copy'); }

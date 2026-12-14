@@ -498,7 +498,7 @@ async function run(blob, opts) {
   }
 
   // 1b·) Hand/Arm, die den Artikel hält, entfernen: hautfarbene Fläche, die vom Bildrand kommt
-  if (!opts.force && !opts.keepSkin) {
+  if (opts.removeSkin && !opts.force) {   // aus: Leonard möchte die Hand behalten
     const hs = Math.min(1, 320 / Math.max(W, H)), hw = Math.max(8, Math.round(W * hs)), hh = Math.max(8, Math.round(H * hs)), hn = hw * hh;
     const cr = [0, 1, 2].map((c) => { const t = new Float32Array(N); for (let i = 0; i < N; i++) t[i] = px[i * 4 + c]; return resize(t, W, H, hw, hh); });
     const am = resize(a, W, H, hw, hh), sk = new Uint8Array(hn); let nfg = 0;
