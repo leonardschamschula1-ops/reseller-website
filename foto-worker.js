@@ -297,21 +297,23 @@ function growSeg(px, W, H, I, D, a, seeds, paint) {
   for (let i = 0; i < n; i++) { if (as[i] > 0.85) fc[lab[i]]++; else if (as[i] < 0.05 && near[i] < 0.05) bc[lab[i]]++; }
   let nfg = 0; for (let i = 0; i < n; i++) if (as[i] > 0.5) nfg++;
   if (nfg < n * 0.02 && !(seeds && seeds.length)) return null;
+  // Ist der Artikel komplett im Bild, darf das Wachstum den Bildrand nicht erreichen (sonst läuft es in den Boden)
+  let aiBorder = false;
+  for (let x = 0; x < w && !aiBorder; x++) if (as[x] > 0.5 || as[(h - 1) * w + x] > 0.5) aiBorder = true;
+  for (let y = 0; y < h && !aiBorder; y++) if (as[y * w] > 0.5 || as[y * w + w - 1] > 0.5) aiBorder = true;
   const item = new Uint8Array(K);
   const tot = new Float32Array(K); for (let i = 0; i < n; i++) tot[lab[i]]++;
   // Artikelfarbe: ein guter Teil dieser Farbe ist sicher Artikel (Bodenfarben liegen fast nie im Artikel)
-  for (let k = 0; k < K; k++) item[k] = fc[k] > 15 && fc[k] / tot[k] > 0.25 && bc[k] / tot[k] < 0.6 ? 1 : 0;
+  let bcs = 0; for (let k = 0; k < K; k++) bcs += bc[k];
+  // Ganzer Artikel im Bild: typische Bodenfarben (z. B. Parkett) nie als Artikel zählen
+  for (let k = 0; k < K; k++) item[k] = fc[k] > 15 && fc[k] / tot[k] > 0.25 && bc[k] / tot[k] < 0.6 && (aiBorder || bc[k] < bcs * 0.12) ? 1 : 0;
   // Kante zwischen zwei Nachbarpunkten: nicht über deutliche Farbsprünge wachsen
   const edgeOk = (q, v) => { const d0 = F[q * 3] - F[v * 3], d1 = F[q * 3 + 1] - F[v * 3 + 1], d2 = F[q * 3 + 2] - F[v * 3 + 2]; return d0 * d0 + d1 * d1 + d2 * d2 < 40 * 40; };
   // vom sicheren Artikel aus durch Artikelfarben wachsen
   const m = new Uint8Array(n), st = [];
   for (let i = 0; i < n; i++) if (as[i] > 0.5) { m[i] = 1; st.push(i); }
   while (st.length) { const q = st.pop(), x = q % w, y = (q / w) | 0;
-    for (const v of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, y > 0 ? q - w : -1, y < h - 1 ? q + w : -1]) if (v >= 0 && !m[v] && item[lab[v]] && edgeOk(q, v)) { m[v] = 1; st.push(v); } }
-  // Ist der Artikel komplett im Bild, darf das Wachstum den Bildrand nicht erreichen (sonst läuft es in den Boden)
-  let aiBorder = false;
-  for (let x = 0; x < w && !aiBorder; x++) if (as[x] > 0.5 || as[(h - 1) * w + x] > 0.5) aiBorder = true;
-  for (let y = 0; y < h && !aiBorder; y++) if (as[y * w] > 0.5 || as[y * w + w - 1] > 0.5) aiBorder = true;
+    for (const v of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, y > 0 ? q - w : -1, y < h - 1 ? q + w : -1]) if (v >= 0 && !m[v] && item[lab[v]] && edgeOk(q, v) && (aiBorder || near[v] > 0.12)) { m[v] = 1; st.push(v); } }
   if (!aiBorder) {
     const seen = new Uint8Array(n);
     for (let i0 = 0; i0 < n; i0++) {
@@ -438,7 +440,11 @@ async function run(blob, opts) {
         for (const n of [x > 0 ? q - 1 : -1, x < qw - 1 ? q + 1 : -1, y > 0 ? q - qw : -1, y < qh - 1 ? q + qw : -1]) if (n >= 0 && fill[n] && !seen[n]) { seen[n] = 1; st.push(n); }
       }
       const box = (x1 - x0 + 1) * (y1 - y0 + 1);
-      if (comp.length < 6 || comp.length / box < 0.7) for (const q of comp) fill[q] = 0; else nf += comp.length;
+      // Wie stark ist die Lücke vom Artikel umschlossen? (Patch: 3 Seiten, Lücke zwischen Hosenbeinen: nur 2)
+      let nm = 0, nb = 0;
+      for (const q of comp) { const x = q % qw, y = (q / qw) | 0;
+        for (const n of [x > 0 ? q - 1 : -1, x < qw - 1 ? q + 1 : -1, y > 0 ? q - qw : -1, y < qh - 1 ? q + qw : -1]) { if (n < 0) { nb++; continue; } if (fill[n]) continue; if (bn[n]) nm++; else nb++; } }
+      if (comp.length < 6 || comp.length / box < 0.7 || nm / Math.max(1, nm + nb) < 0.6) for (const q of comp) fill[q] = 0; else nf += comp.length;
     }
     if (nf) {
       const F = gauss(resize(fill, qw, qh, W, H), W, H, D * 0.0015);

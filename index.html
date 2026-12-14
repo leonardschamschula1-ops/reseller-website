@@ -1303,11 +1303,16 @@ function onWorker(e) {
     if (d.type === 'done') { const oldU = p.orig ? p.beton && p.beton.url : p.outUrl; if (oldU && oldU !== p.inUrl) URL.revokeObjectURL(oldU); p.beton = null; p.out = d.blob; p.outUrl = URL.createObjectURL(d.blob); p.state = 'done'; p.ms = d.ms; p.kept = !!d.kept; p.orig = false; }
     else { p.state = 'error'; p.err = d.message; }
     drawCard(p); next(); checkBatch(p.batch);
+    const b = batches.find((x) => x.id === p.batch);
+    if (d.type === 'done' && b && b.thumbPid === p.id && b.itemId) { b.thumbPid = null; const it = items.find((x) => x.id === b.itemId); if (it) makeThumb(p.out).then((t) => { if (t) saveItem({ ...it, thumb: t }); }); }
   }
 }
+// Post-it: wird nicht freigestellt und nicht heruntergeladen
+function zettelDone(p) { clearInterval(p.tick); p.state = 'done'; p.out = p.file; p.outUrl = p.inUrl; p.kept = false; p.orig = false; drawCard(p); }
 let busy = false;
 function next() {
   busy = false;
+  for (const z of photos.filter((x) => x.state === 'wait' && x.zettel)) zettelDone(z);
   const p = photos.find((x) => x.state === 'wait'); if (!p) { updTools(); return; }
   busy = true; p.state = 'run'; p.t0 = Date.now(); drawCard(p);
   p.tick = setInterval(() => drawCard(p), 1000);
@@ -1337,7 +1342,7 @@ function drawCard(p) {
   const el = document.getElementById(p.id); if (!el) return;
   const st = p.state === 'staged' ? 'Bereit' : p.state === 'wait' ? 'Wartet' : p.state === 'run' ? `Wird bearbeitet · ${Math.round((Date.now() - p.t0) / 1000)} s` : p.state === 'error' ? 'Fehler' : '';
   el.className = 'card' + (p.state === 'done' ? ' done' : '') + (p.fix ? ' fixing' + (p.fix.view === 'res' ? ' vres' : '') : '');
-  el.innerHTML = `<div class="im" style="--cut:${p.cut ?? 50}%"><img src="${p.inUrl}" alt="">${p.outUrl ? `<img class="after" src="${p.outUrl}" alt="">` : ''}<div class="line"></div><span class="tag" style="left:10px">Vorher</span><span class="tag" style="right:10px">Nachher</span><button class="knob" data-knob="${p.id}" aria-label="Vorher/Nachher verschieben" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p.cut ?? 50)}">‹›</button>${st ? `<span class="st">${esc(st)}</span>` : ''}${p.fix ? `<canvas class="pc"></canvas><span class="fixhint">${p.fix.mode === 'del' ? 'Mal rot über das, was weg soll (z. B. Boden, der mit ausgeschnitten wurde).' : 'Mal blau über die Stellen vom Artikel, die fehlen. Grob reicht.'}</span>` : ''}${p.zettel ? '<span class="zt">Post-it, nicht im Download</span>' : p.kept ? '<span class="zt kp">Original behalten, weil der Artikel nicht sicher erkannt wurde</span>' : p.orig ? '<span class="zt kp">Original</span>' : ''}</div>
+  el.innerHTML = `<div class="im" style="--cut:${p.cut ?? 50}%"><img src="${p.inUrl}" alt="">${p.outUrl ? `<img class="after" src="${p.outUrl}" alt="">` : ''}<div class="line"></div><span class="tag" style="left:10px">Vorher</span><span class="tag" style="right:10px">Nachher</span><button class="knob" data-knob="${p.id}" aria-label="Vorher/Nachher verschieben" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p.cut ?? 50)}">‹›</button>${st ? `<span class="st">${esc(st)}</span>` : ''}${p.fix ? `<canvas class="pc"></canvas><span class="fixhint">${p.fix.mode === 'del' ? 'Mal rot über das, was weg soll (z. B. Boden, der mit ausgeschnitten wurde).' : 'Mal blau über die Stellen vom Artikel, die fehlen. Grob reicht.'}</span>` : ''}${p.zettel ? '<span class="zt">Post-it erkannt · wird nicht bearbeitet und nicht geladen</span>' : p.kept ? '<span class="zt kp">Original behalten, weil der Artikel nicht sicher erkannt wurde</span>' : p.orig ? '<span class="zt kp">Original</span>' : ''}</div>
   ${p.fix ? `<div class="fixbar"><span class="seg"><button data-fixm="add" class="${p.fix.mode === 'add' ? 'on' : ''}">Dazu malen</button><button data-fixm="del" class="del ${p.fix.mode === 'del' ? 'on' : ''}">Weg malen</button></span><span class="seg"><button data-fixv="orig" class="${p.fix.view !== 'res' ? 'on' : ''}">Original</button><button data-fixv="res" class="${p.fix.view === 'res' ? 'on' : ''}">Ergebnis</button></span><label>Pinsel <input type="range" min="2" max="14" value="${p.fix.size}" data-fixs aria-label="Pinselgröße"></label></div>` : ''}
   <div class="ft"><span class="nm" title="${esc(p.err || p.name)}">${esc(p.state === 'error' ? p.err : p.name)}</span>
   ${p.fix ? `<button class="btn small ghost" data-fixundo="${p.id}"${p.fix.strokes.length ? '' : ' disabled'}>Rückgängig</button><button class="btn small ghost" data-fixno="${p.id}">Abbrechen</button><button class="btn small" data-fixgo="${p.id}"${p.fix.strokes.length ? '' : ' disabled'}>Anwenden</button>` : `
@@ -1345,7 +1350,7 @@ ${p.state === 'done' || p.state === 'error' ? `<button class="btn small ghost" d
   ${p.state === 'done' && p.kept ? `<button class="btn small ghost" data-force="${p.id}">Trotzdem tauschen</button>` : ''}
   ${p.state === 'done' && !p.kept ? `<button class="btn small ghost" data-orig="${p.id}" title="Wenn der Artikel angeschnitten aussieht">${p.orig ? 'Beton' : 'Original'}</button>` : ''}
   ${p.state === 'done' && !p.zettel ? `<button class="btn small ghost" data-fix="${p.id}" title="Fehlende Stellen ausmalen oder Falsches wegmalen">Korrigieren</button>` : ''}
-  ${p.state === 'done' ? `<button class="btn small" data-dl="${p.id}">Laden</button>` : ''}`}</div>`;
+  ${p.state === 'done' && !p.zettel ? `<button class="btn small" data-dl="${p.id}">Laden</button>` : ''}`}</div>`;
   if (p.fix) requestAnimationFrame(() => paintCanvas(p));
 }
 // Bildfläche (object-fit: cover) <-> Bildkoordinaten 0..1
@@ -1430,8 +1435,11 @@ $('#zipBtn').onclick = async () => {
 $('#genBtn').onclick = () => {
   const o = { ...opts, nah: $('#nah').checked, neutral: $('#neutral').checked };
   photos.filter((p) => p.state === 'staged').forEach((p) => { p.state = 'wait'; p.opts = { ...o }; drawCard(p); });
-  batches.filter((b) => b.staged).forEach((b) => { b.staged = false; b.auto = $('#autoDesc').checked; drawDesc(b); });
+  const early = batches.filter((b) => b.staged);
+  early.forEach((b) => { b.staged = false; b.auto = $('#autoDesc').checked; drawDesc(b); });
   updTools(); if (!busy) next();
+  // Beschreibung sofort starten: so wird der Post-it erkannt, bevor er freigestellt wird
+  early.filter((b) => b.auto && b.state === 'wait').forEach((b) => writeDesc(b));
 };
 $('#clearBtn').onclick = () => { if (busy) { toast('Warte, bis das aktuelle Foto fertig ist.'); return; } photos.forEach((p) => { URL.revokeObjectURL(p.inUrl); p.outUrl && URL.revokeObjectURL(p.outUrl); }); photos = []; batches = []; $('#gal').innerHTML = ''; updTools(); };
 
@@ -1447,6 +1455,7 @@ Regeln:
 - Maße vom Post-it übernehmen (z. B. "L" = Länge, "B" oder "A-A" = Breite Achsel zu Achsel, "Ä" = Ärmellänge, "Bund", "IB" = Innenbeinlänge). Fehlt ein Maß, schreibe __ cm.
 - Auf dem Post-it können auch Preise stehen: der Einkaufspreis (z. B. "EK 12", "bezahlt 12 €") und der Versand beim Einkauf (z. B. "+ 4,50 Versand", "VS 4,50"). Trag sie nur in "einkauf" und "versand" ein, NIEMALS in die Beschreibung. Steht nur eine Summe ohne Aufteilung, ist das "einkauf" und "versand" ist null. Ohne Preise sind beide null.
 - Der Post-it selbst ist kein Teil des Artikels: beschreibe ihn nicht.
+- Schau dir JEDES Bild genau an: Ein Bild, auf dem vor allem ein Zettel, Post-it, Notizblock oder Papier mit handgeschriebenen Zahlen oder Wörtern zu sehen ist, gehört in "zettel" – auch wenn er schief, unscharf oder klein ist. Lies alle Zahlen darauf und trag jedes gefundene Maß in die Beschreibung ein (nicht __ cm, wenn es auf dem Zettel steht).
 - Zustand nicht erfinden. Nenne nur, was klar zu sehen ist.
 - Die Versandzeile immer wörtlich übernehmen.
 - 8 bis 12 passende Hashtags in Kleinbuchstaben.
@@ -1478,13 +1487,23 @@ function checkBatch(id) {
   if (ps.some((p) => p.state === 'wait' || p.state === 'run' || p.state === 'staged')) return;
   if (b.auto) writeDesc(b); else drawDesc(b);
 }
+// Originalfoto für die KI: als JPEG, max. 1568 px (Post-it bleibt lesbar, auch bei HEIC vom iPhone)
+async function kiJpeg(file) {
+  try {
+    const bmp = await createImageBitmap(file), sc = Math.min(1, 1568 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close();
+    return await new Promise((res) => c.toBlob((x) => res(x), 'image/jpeg', 0.88));
+  } catch (e) { return null; }
+}
 async function writeDesc(b, again) {
   const sample = await samplerP;
   let lim = null; if (sample) try { lim = await sample.limits(); } catch (e) {}
   if (!sample || !lim || !lim.images) { b.state = 'off'; drawDesc(b); return; }
   const ok = lim.images.mediaTypes || [], imgs = [], src = [];
   for (const p of photos.filter((x) => x.batch === b.id)) {
-    const f = ok.includes(p.file.type) && p.file.size <= lim.images.maxInputBytes ? p.file : p.out;
+    let f = await kiJpeg(p.file);
+    if (!f) f = ok.includes(p.file.type) && p.file.size <= lim.images.maxInputBytes ? p.file : p.out;
     if (f) { imgs.push(f); src.push(p); } if (imgs.length >= lim.images.maxCount) break;
   }
   if (!imgs.length) { b.state = 'error'; b.err = 'Keine Fotos, die die KI lesen kann.'; drawDesc(b); return; }
@@ -1506,12 +1525,12 @@ async function writeDesc(b, again) {
     const ek = pr(r.einkauf), vs = pr(r.versand);
     src.forEach((p) => { p.zettel = false; });
     if (Array.isArray(r.zettel)) r.zettel.forEach((k) => { const p = src[Number(k)]; if (p) p.zettel = true; });
-    src.forEach(drawCard); updTools();
+    src.forEach((p) => { if (p.zettel && p.state === 'wait') zettelDone(p); }); src.forEach(drawCard); updTools();
     // Direkt in die Artikelliste eintragen (beim Neuschreiben den Artikel aktualisieren)
     const old = b.itemId && items.find((x) => x.id === b.itemId);
     const full = (titel ? titel + '\n\n' : '') + text;
     const it = old ? { ...old, desc: full } : { id: newId(), nr: nextNr(), name, brand: brand || null, status: 'Auf Lager', buy: null, buyShip: null, sell: null, buyDate: today(), sellDate: null, source: null, notes: null, desc: full };
-    if (!thumbOk(it.thumb)) { const f0 = src.find((p) => !p.zettel); if (f0) it.thumb = await makeThumb(f0.out || f0.file); }
+    if (!thumbOk(it.thumb)) { const f0 = src.find((p) => !p.zettel); if (f0) { it.thumb = await makeThumb(f0.out || f0.file); if (f0.state !== 'done') b.thumbPid = f0.id; } }
     if (ek != null && (!old || old.buy == null)) it.buy = ek;
     if (vs != null && (!old || old.buyShip == null)) it.buyShip = vs;
     b.ek = it.buy; b.vs = it.buyShip;
