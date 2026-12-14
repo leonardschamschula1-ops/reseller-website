@@ -307,6 +307,20 @@ function growSeg(px, W, H, I, D, a, seeds, paint) {
   let bcs = 0; for (let k = 0; k < K; k++) bcs += bc[k];
   // Ganzer Artikel im Bild: typische Bodenfarben (z. B. Parkett) nie als Artikel zählen
   for (let k = 0; k < K; k++) item[k] = fc[k] > 15 && fc[k] / tot[k] > 0.25 && bc[k] / tot[k] < 0.6 && (aiBorder || bc[k] < bcs * 0.12) ? 1 : 0;
+  // Farben, die klar näher am Artikel als am Boden liegen (z. B. dunklere Jeans-Töne), auch dazunehmen
+  if (aiBorder) {
+    const dist = (a, b) => Math.hypot(C[a * 3] - C[b * 3], C[a * 3 + 1] - C[b * 3 + 1], C[a * 3 + 2] - C[b * 3 + 2]);
+    const floorK = []; for (let k = 0; k < K; k++) if (!item[k] && bc[k] / tot[k] > 0.6 && bc[k] > bcs * 0.1) floorK.push(k);
+    const add = [];
+    for (let k = 0; k < K; k++) {
+      if (item[k] || fc[k] < tot[k] * 0.1 || !floorK.length) continue;
+      let di = Infinity, df = Infinity;
+      for (let j = 0; j < K; j++) if (item[j]) di = Math.min(di, dist(k, j));
+      for (const j of floorK) df = Math.min(df, dist(k, j));
+      if (di < 60 && di < df * 0.6) add.push(k);
+    }
+    for (const k of add) item[k] = 1;
+  }
   // Kante zwischen zwei Nachbarpunkten: nicht über deutliche Farbsprünge wachsen
   const edgeOk = (q, v) => { const d0 = F[q * 3] - F[v * 3], d1 = F[q * 3 + 1] - F[v * 3 + 1], d2 = F[q * 3 + 2] - F[v * 3 + 2]; return d0 * d0 + d1 * d1 + d2 * d2 < 40 * 40; };
   // vom sicheren Artikel aus durch Artikelfarben wachsen
@@ -480,6 +494,42 @@ async function run(blob, opts) {
       const cs = colorSeg(px, W, H, I, D);
       if (cs) a.set(cs);
       else return { blob, ms: Math.round(performance.now() - t0), kept: true };
+    }
+  }
+
+  // 1b·) Hand/Arm, die den Artikel hält, entfernen: hautfarbene Fläche, die vom Bildrand kommt
+  if (!opts.force && !opts.keepSkin) {
+    const hs = Math.min(1, 320 / Math.max(W, H)), hw = Math.max(8, Math.round(W * hs)), hh = Math.max(8, Math.round(H * hs)), hn = hw * hh;
+    const cr = [0, 1, 2].map((c) => { const t = new Float32Array(N); for (let i = 0; i < N; i++) t[i] = px[i * 4 + c]; return resize(t, W, H, hw, hh); });
+    const am = resize(a, W, H, hw, hh), sk = new Uint8Array(hn); let nfg = 0;
+    for (let i = 0; i < hn; i++) {
+      if (am[i] <= 0.5) continue; nfg++;
+      const R0 = cr[0][i], G0 = cr[1][i], B0 = cr[2][i], Y = 0.299 * R0 + 0.587 * G0 + 0.114 * B0, Cb = 128 + (B0 - Y) * 0.564, Cr = 128 + (R0 - Y) * 0.713;
+      if (Y > 70 && Cr >= 138 && Cr <= 170 && Cb >= 88 && Cb <= 122 && R0 > G0 && G0 > B0 && R0 - B0 > 25) sk[i] = 1;
+    }
+    const seen = new Uint8Array(hn), rem = new Float32Array(hn); let nrem = 0;
+    for (let i0 = 0; i0 < hn; i0++) {
+      if (!sk[i0] || seen[i0]) continue;
+      const comp = [i0]; seen[i0] = 1; let border = false;
+      for (let k = 0; k < comp.length; k++) { const q = comp[k], x = q % hw, y = (q / hw) | 0; if (x === 0 || y === 0 || x === hw - 1 || y === hh - 1) border = true;
+        for (const v of [x > 0 ? q - 1 : -1, x < hw - 1 ? q + 1 : -1, y > 0 ? q - hw : -1, y < hh - 1 ? q + hw : -1]) if (v >= 0 && sk[v] && !seen[v]) { seen[v] = 1; comp.push(v); } }
+      if (border && comp.length > hn * 0.015) { for (const q of comp) rem[q] = 1; nrem += comp.length; }
+    }
+    // Nur wenn danach noch genug Artikel übrig ist (sonst ist es wohl ein hautfarbener Artikel)
+    if (nrem && nrem < nfg * 0.45) {
+      // Fingerspitzen usw.: hautfarbene Reste direkt neben der Hand auch weg
+      const nearR = gauss(rem, hw, hh, Math.sqrt(hn) * 0.02);
+      for (let i = 0; i < hn; i++) if (sk[i] && nearR[i] > 0.04) rem[i] = 1;
+      // Kleine Inseln, die nach dem Entfernen übrig bleiben (helle Stellen der Hand), auch weg
+      const keep = new Uint8Array(hn); for (let i = 0; i < hn; i++) keep[i] = am[i] > 0.5 && !rem[i] ? 1 : 0;
+      const lab2 = new Int32Array(hn).fill(-1), sizes = [];
+      for (let i0 = 0; i0 < hn; i0++) { if (!keep[i0] || lab2[i0] >= 0) continue; const id = sizes.length, st = [i0]; lab2[i0] = id; let c = 0;
+        while (st.length) { const q = st.pop(); c++; const x = q % hw, y = (q / hw) | 0; for (const v of [x > 0 ? q - 1 : -1, x < hw - 1 ? q + 1 : -1, y > 0 ? q - hw : -1, y < hh - 1 ? q + hw : -1]) if (v >= 0 && keep[v] && lab2[v] < 0) { lab2[v] = id; st.push(v); } }
+        sizes.push(c); }
+      const big = Math.max(0, ...sizes);
+      for (let i = 0; i < hn; i++) if (lab2[i] >= 0 && sizes[lab2[i]] < big * 0.03) rem[i] = 1;
+      const Rm = resize(gauss(rem, hw, hh, 1.2), hw, hh, W, H);
+      for (let i = 0; i < N; i++) if (Rm[i] > 0.05) a[i] *= Math.max(0, 1 - Rm[i] * 1.8);
     }
   }
 
