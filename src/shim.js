@@ -180,6 +180,17 @@ const mcpApi = {
   },
 };
 
+/* ---------- Account ---------- */
+const accountApi = {
+  me: async () => { const u = await userP; return { id: u.uid, name: u.displayName || '', email: u.email || '' }; },
+  gmailConnect: async () => { await userP; await gmailToken(true); },
+  gmailDisconnect: async () => {
+    const t = gTok && gTok.tok; gTok = null; sessionStorage.removeItem('gmailTok');
+    if (t) { try { await fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(t), { method: 'POST' }); } catch (e) {} }
+  },
+  logout: async () => { sessionStorage.removeItem('gmailTok'); await signOut(auth); location.reload(); },
+};
+
 /* ---------- window.claude ---------- */
 const userApi = { id: async () => (await userP).uid, isOwner: async () => true, canEdit: async () => true, me: async () => { const u = await userP; return { id: u.uid, name: u.displayName || '', email: u.email || '' }; } };
 window.claude = {
@@ -190,6 +201,7 @@ window.claude = {
     if (name === 'sample') return sample;
     if (name === 'downloads') return dlApi;
     if (name === 'mcp') { await userP; return mcpApi; }
+    if (name === 'account') { await userP; return accountApi; }
     return null;
   },
 };

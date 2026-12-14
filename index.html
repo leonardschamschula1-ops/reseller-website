@@ -120,6 +120,20 @@ td .lk:hover{text-decoration:underline}
 .pb.std{background:#1e293b;color:#cbd5e1}.pb.pro{background:#1e3a8a;color:#bfdbfe}.pb.eli{background:linear-gradient(135deg,#a855f7,#3b82f6);color:#fff}
 .side em.soon{background:#2a2140;color:#d8b4fe}
 .plans{padding-top:34px;padding-bottom:60px}
+.acc{padding-top:28px;padding-bottom:60px;max-width:980px}
+.acch{font:700 32px/1.15 "Space Grotesk",sans-serif;margin:0 0 18px}
+.accg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.accc{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:22px 24px}
+.accc a.btn{text-decoration:none;color:var(--ink)}
+.accc .acts{margin-top:12px;justify-content:flex-start;gap:8px;display:flex}
+.accp{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.accp b{font-size:18px;display:block;overflow:hidden;text-overflow:ellipsis}
+.av{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;font:700 22px "Space Grotesk",sans-serif}
+.acrow{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)}
+.acct{display:flex;align-items:center;gap:10px;margin-bottom:8px}.acct b{font-size:18px}
+.gpill{margin-left:auto;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--soft);color:var(--mute);border:1px solid var(--line)}
+.gpill.on{background:rgba(34,197,94,.16);color:#86efac;border-color:rgba(34,197,94,.35)}
+@media(max-width:900px){.accg{grid-template-columns:minmax(0,1fr)}.acc{padding-top:18px}}
 .plans .ph{text-align:center;max-width:620px;margin:0 auto 30px}
 .plans .ph h2{font:700 34px/1.15 "Space Grotesk",sans-serif;margin:0 0 10px}
 .pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch}
@@ -394,6 +408,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <a href="#snipebot" data-nav="snipebot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span>Snipebot</span><em class="soon">Bald</em></a>
     </details>
     <details open><summary>Konto<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <a href="#account" data-nav="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Account</span></a>
       <a href="#plaene" data-nav="plaene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7v5c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V7z"/><path d="m9 12 2 2 4-4"/></svg><span>Pläne</span></a>
     </details>
     <details open class="dl"><summary>Daten<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
@@ -622,6 +637,37 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </div>
 </section>
 
+<!-- ACCOUNT -->
+<section data-view="account">
+  <div class="wrap acc">
+    <h1 class="acch">Account</h1>
+    <div class="accg">
+      <div class="accc">
+        <div class="accp"><div class="av" id="acAv">R</div><div style="min-width:0"><b id="acName">Dein Konto</b><div class="note" id="acMail">Angemeldet</div></div></div>
+        <div class="acrow"><span class="note">Artikel</span><b id="acN">–</b></div>
+        <div class="acrow"><span class="note">Dabei seit</span><b id="acSeit">–</b></div>
+        <div class="acts" style="margin-top:14px"><button class="btn small ghost" id="acOut" type="button" hidden>Abmelden</button></div>
+      </div>
+      <div class="accc">
+        <div class="acct"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 6h18v12H3z"/><path fill="none" stroke="currentColor" stroke-width="2" d="m3 7 9 6 9-6"/></svg><b>Gmail</b><span class="gpill" id="gmPill">Nicht verbunden</span></div>
+        <p class="note" id="gmTxt">Verbinde dein Gmail, damit die App deine Verkaufsmails findet und verkaufte Artikel mit Preis einträgt. Die App liest nur, sie schreibt und löscht nichts.</p>
+        <div class="acts" style="flex-wrap:wrap"><button class="btn small pri" id="gmCon" type="button">Gmail verbinden</button><button class="btn small" id="gmTest" type="button">Verbindung testen</button><button class="btn small ghost" id="gmOff" type="button" hidden>Trennen</button></div>
+        <div class="note" id="gmRes" style="margin-top:10px"></div>
+      </div>
+      <div class="accc">
+        <div class="acct"><b>Plan</b><span class="gpill on">Test</span></div>
+        <p class="note">Du nutzt die App gerade kostenlos in der Testphase. Alle Funktionen sind frei.</p>
+        <div class="acts"><a class="btn small" href="#plaene">Pläne ansehen</a></div>
+      </div>
+      <div class="accc">
+        <div class="acct"><b>Daten</b></div>
+        <p class="note">Sichere deine Artikel als Datei oder hol sie aus einer Datei zurück (z. B. beim Umzug auf ein neues Konto).</p>
+        <div class="acts"><button class="btn small" type="button" data-act="exp">Exportieren</button><button class="btn small ghost" type="button" data-act="imp">Importieren</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- PLAENE -->
 <section data-view="plaene">
   <div class="wrap plans">
@@ -801,7 +847,7 @@ function toast(msg, undo) {
 }
 
 /* ---------- Ansichten ---------- */
-const VIEWS = ['uebersicht', 'artikel', 'fotos', 'analyse', 'abgleich', 'plaene', 'snipebot', 'coach'];
+const VIEWS = ['uebersicht', 'artikel', 'fotos', 'analyse', 'abgleich', 'account', 'plaene', 'snipebot', 'coach'];
 function markNav() {
   const h = location.hash.slice(1), v = VIEWS.includes(h) ? h : 'uebersicht';
   $$('.side nav a').forEach((a) => { const on = a.dataset.nav === v && (!a.dataset.f || a.dataset.f === filter); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -811,6 +857,7 @@ function route() {
   $$('section[data-view]').forEach((s) => s.classList.toggle('on', s.dataset.view === v));
   markNav();
   if (v === 'fotos') ensureWorker();
+  if (v === 'account') setTimeout(drawAccount);
 }
 addEventListener('hashchange', route);
 
@@ -885,6 +932,52 @@ function renderDash() {
   $('#dacBar').style.width = Math.min(100, Math.max(yn / 30, yr / 2000) * 100) + '%';
 }
 
+/* ---------- Account ---------- */
+let konto = {};
+const accP = window.claude ? claude.use('account').catch(() => null) : Promise.resolve(null);
+async function drawAccount() {
+  const acc = await accP;
+  let me = null; try { me = acc ? await acc.me() : null; } catch (e) {}
+  const nm = (me && (me.name || me.email)) || 'Dein Konto';
+  $('#acName').textContent = nm; $('#acMail').textContent = (me && me.email) || 'Angemeldet';
+  $('#acAv').textContent = me && (me.name || me.email) ? nm.trim()[0].toUpperCase() : 'R';
+  $('#acN').textContent = String(items.length);
+  $('#acSeit').textContent = konto.seit ? dmy4(konto.seit) : (infoSeit ? dmy4(infoSeit) : '–');
+  $('#acOut').hidden = !(acc && acc.logout);
+  const on = !!konto.gmail;
+  $('#gmPill').textContent = on ? 'Verbunden' : 'Nicht verbunden'; $('#gmPill').classList.toggle('on', on);
+  $('#gmOff').hidden = !on;
+  $('#gmCon').textContent = !acc ? 'So verbindest du Gmail' : on ? 'Neu verbinden' : 'Gmail verbinden';
+  if (!acc) $('#gmTxt').textContent = 'Verbinde dein Gmail in den Einstellungen deines Kontos unter „Connectors“ und tipp dann hier auf „Verbindung testen“. Die App liest nur, sie schreibt und löscht nichts.';
+}
+async function saveKonto(p) { konto = { ...konto, ...p }; if (col) { try { await col.doc('_konto').set(konto); } catch (e) {} } drawAccount(); }
+async function gmTest() {
+  const res = $('#gmRes'); res.textContent = 'Prüfe Gmail …';
+  const mcp = window.claude ? await claude.use('mcp').catch(() => null) : null;
+  if (!mcp) { res.textContent = 'Gmail ist in dieser Ansicht nicht verfügbar.'; return false; }
+  try {
+    const r = await mcp.callTool('Gmail', 'search_threads', { query: 'from:vinted', pageSize: 20, view: 'THREAD_VIEW_IDS_ONLY' });
+    const n = ((r.payload && r.payload.threads) || []).length;
+    res.textContent = n ? `Verbunden. ${n >= 20 ? 'Mindestens 20' : n} Vinted-Mails gefunden.` : 'Verbunden, aber noch keine Vinted-Mails gefunden. Schalte in Vinted die E-Mail-Benachrichtigungen ein.';
+    await saveKonto({ gmail: true, gmailSeit: konto.gmailSeit || today() });
+    return true;
+  } catch (e) {
+    res.textContent = MCP_ERR[e && e.code] || 'Gmail konnte nicht gelesen werden.';
+    if (e && ['server_not_connected', 'needs_reauth', 'not_granted', 'not_in_manifest'].includes(e.code)) await saveKonto({ gmail: false });
+    return false;
+  }
+}
+$('#gmTest').onclick = gmTest;
+$('section[data-view=account]').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) $(b.dataset.act === 'imp' ? '#impBtn' : '#expBtn').click(); });
+$('#gmCon').onclick = async () => {
+  const acc = await accP;
+  if (acc && acc.gmailConnect) { try { await acc.gmailConnect(); } catch (e) { $('#gmRes').textContent = MCP_ERR[e && e.code] || 'Verbinden hat nicht geklappt.'; return; } }
+  else { $('#gmRes').textContent = 'Öffne die Einstellungen deines Kontos → Connectors → Gmail und verbinde es. Danach hier „Verbindung testen“.'; return; }
+  gmTest();
+};
+$('#gmOff').onclick = async () => { const acc = await accP; if (acc && acc.gmailDisconnect) { try { await acc.gmailDisconnect(); } catch (e) {} } await saveKonto({ gmail: false }); $('#gmRes').textContent = 'Gmail ist getrennt.'; };
+$('#acOut').onclick = async () => { const acc = await accP; if (acc && acc.logout) acc.logout(); };
+
 /* ---------- Gewinn pro Zeitraum ---------- */
 let zrMode = localStorage.getItem('zrMode') || 'tag', zrSel = null;
 const dOf = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -943,7 +1036,8 @@ function renderList() {
   $('#foot').innerHTML = l.length ? `<span><b>${l.length}</b> Artikel</span><span>Einkauf <b>${esc(eur(sb))}</b></span><span>Verkauf <b>${esc(eur(sv))}</b></span><span>Gewinn <b>${esc(eur(sp))}</b></span>` : `<div class="empty" style="width:100%">${items.length ? 'Nichts gefunden.' : (ready ? 'Noch keine Artikel. Leg mit „+ Artikel“ los oder importiere deine Tabelle.' : 'Lade deine Artikel …')}</div>`;
   $('#brandList').innerHTML = [...new Set(items.map((i) => i.brand).filter(Boolean))].sort().map((b) => `<option value="${esc(b)}">`).join('');
 }
-function render() { renderDash(); renderList(); }
+let infoSeit = null;
+function render() { renderDash(); renderList(); if (document.querySelector('section[data-view=account].on')) drawAccount(); }
 
 $('#q').addEventListener('input', () => { $('#sq').value = $('#q').value; renderList(); });
 // Seitenleiste: Filter, Suche, Import/Export
@@ -1150,6 +1244,8 @@ async function startDb() {
     const ab = snap.docs.find((d) => d.id === '_abgleich'); abState = ab ? { seen: [], ...ab.data() } : abState;
     const wi = snap.docs.find((d) => d.id === '_wissen'); wissen = wi && Array.isArray(wi.data().eintraege) ? wi.data().eintraege : []; drawWissen();
     const ch = snap.docs.find((d) => d.id === '_chat'); if (ch && !coBusy && !coLoaded) { coLoaded = true; chat = Array.isArray(ch.data().msgs) ? ch.data().msgs : []; drawChat(); }
+    const ko = snap.docs.find((d) => d.id === '_konto'); if (ko) konto = ko.data() || {};
+    const inf = snap.docs.find((d) => d.id === '_info'); if (inf) infoSeit = (inf.data() || {}).seit || null;
     const an = snap.docs.find((d) => d.id === '_analyse'); if (an && !anBusy) showAnalyse(an.data());
     items = snap.docs.filter((d) => !d.id.startsWith('_')).map((d) => ({ id: d.id, ...d.data() }));
     if (!snap.metadata.fromCache) {
