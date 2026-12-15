@@ -1469,9 +1469,12 @@ Regeln:
 - Ist ein ganzer Fit zu sehen (Oberteil und Hose), beschreibe nur das Oberteil und erwähne die Hose nicht. Ist der Artikel eine Hose, geht es um die Hose.
 - Kurz: ein Titel (steht NUR in "titel", nicht im Text) und 2 bis 3 Sätze zum Artikel (Marke, Art, Farbe, Details wie Logo, Taschen, Kapuze).
 - Größe vom Etikett. Ist sie nicht lesbar, schreibe __ als Größe.
-- Bei Hosen/Jeans richtet sich die Größe nach den gemessenen Maßen, nicht nach dem Etikett: W = Bundweite (flach gemessen) × 2 ÷ 2,54, auf eine ganze Zahl gerundet; L = Innenbeinlänge ÷ 2,54, gerundet. Schreib die Größe als z. B. "W32/L30". Weicht das Etikett deutlich ab, schreib im Text kurz "Etikett W34/L32, fällt aus wie W32/L30". Ohne Bund- und Innenbeinmaß nimm die Größe vom Etikett.
-- Maße vom Post-it übernehmen (z. B. "L" = Länge, "B" oder "A-A" = Breite Achsel zu Achsel, "Ä" = Ärmellänge, "Bund", "IB" = Innenbeinlänge, "BÖ" oder "Bö" = Beinöffnung, "GL" = Gesamtlänge). Fehlt ein Maß, schreibe __ cm.
-- Auf dem Post-it können auch Preise stehen: der Einkaufspreis (z. B. "EK 12", "bezahlt 12 €") und der Versand beim Einkauf (z. B. "+ 4,50 Versand", "VS 4,50"). Trag sie nur in "einkauf" und "versand" ein, NIEMALS in die Beschreibung. Steht nur eine Summe ohne Aufteilung, ist das "einkauf" und "versand" ist null. Ohne Preise sind beide null.
+- Bei Hosen/Jeans richtet sich die Größe nach den gemessenen Maßen, nicht nach dem Etikett: W = Bundweite (flach gemessen) × 2 ÷ 2,54, auf eine ganze Zahl gerundet; L = Innenbeinlänge ÷ 2,54, gerundet. Ohne Innenbeinmaß nimm L vom Etikett. Schreib die Größe als z. B. "W32/L30". Weicht das Etikett deutlich ab, schreib im Text kurz "Etikett W34/L32, fällt aus wie W32/L30". Ohne Bundmaß nimm die Größe vom Etikett.
+- Maße vom Post-it übernehmen. Die Kürzel hängen vom Artikel ab:
+  Bei Hosen/Jeans: "L" = Gesamtlänge, "B" = Bundweite (flach gemessen), "BÖ" oder "Bö" = Beinöffnung, "OB" = Oberschenkelweite, "IB" = Innenbeinlänge, "GL" = Gesamtlänge.
+  Bei Oberteilen: "L" = Länge, "B" oder "A-A" = Breite Achsel zu Achsel, "Ä" = Ärmellänge.
+  Maßzeilen, die auf dem Zettel fehlen, lässt du weg, wenn es einen Zettel gibt. Ohne Zettel schreibe __ cm.
+- Auf dem Post-it können auch Preise stehen: der Einkaufspreis (z. B. "P 8,20 €", "EK 12", "bezahlt 12 €") und der Versand beim Einkauf (z. B. "+ 4,50 Versand", "VS 4,50"). Trag sie nur in "einkauf" und "versand" ein, NIEMALS in die Beschreibung. Steht nur eine Summe ohne Aufteilung, ist das "einkauf" und "versand" ist null. Ohne Preise sind beide null.
 - Der Post-it selbst ist kein Teil des Artikels: beschreibe ihn nicht.
 - Schau dir JEDES Bild genau an: Ein Bild, auf dem vor allem ein Zettel, Post-it, Notizblock oder Papier mit handgeschriebenen Zahlen oder Wörtern zu sehen ist, gehört in "zettel" – auch wenn er schief, unscharf oder klein ist. Lies alle Zahlen darauf und trag jedes gefundene Maß in die Beschreibung ein (nicht __ cm, wenn es auf dem Zettel steht).
 - Zustand nicht erfinden. Nenne nur, was klar zu sehen ist.
@@ -1493,12 +1496,12 @@ Breite (Achsel zu Achsel): __ cm
 
 #<marke> #<artikel> #vintage #y2k #streetwear ...
 
-Bei Hosen stehen unter den Maßen stattdessen: Bundweite: __ cm, Innenbeinlänge: __ cm, Gesamtlänge: __ cm, Beinöffnung: __ cm.
+Bei Hosen stehen unter den Maßen stattdessen (jede Zeile einzeln): Bundweite: __ cm, Oberschenkel: __ cm, Innenbeinlänge: __ cm, Gesamtlänge: __ cm, Beinöffnung: __ cm.
 
 Geh so vor: Lies ZUERST jeden Zettel/Post-it Zeichen für Zeichen ab und schreib das wörtlich in "zettel_text". Lies dann das Größenetikett ab ("etikett"). Trag danach jedes Maß als Zahl in "masse" ein. Erst dann schreibst du Titel und Text und setzt genau diese Zahlen ein.
 
 Antworte nur mit diesem JSON (genau in dieser Reihenfolge):
-{"zettel": [Nummern der Bilder, die den Post-it oder Zettel zeigen], "zettel_text": "alles, was auf dem Zettel steht, wörtlich", "etikett": "Größe wie auf dem Etikett, z. B. W32 L30 oder M, sonst leer", "masse": {"laenge": null, "breite": null, "aermel": null, "bund": null, "innenbein": null, "gesamtlaenge": null, "beinoeffnung": null}, "titel": "der Titel allein", "marke": "Marke oder leer", "artikel": "kurzer Name für die Liste, z. B. Zip-Hoodie grau", "groesse": "M oder __", "text": "die fertige Beschreibung nach der Vorlage, ohne Titel", "einkauf": 12.0 oder null, "versand": 4.5 oder null}
+{"zettel": [Nummern der Bilder, die den Post-it oder Zettel zeigen], "zettel_text": "alles, was auf dem Zettel steht, wörtlich", "etikett": "Größe wie auf dem Etikett, z. B. W32 L30 oder M, sonst leer", "art": "hose oder oberteil oder sonstiges", "masse": {"laenge": null, "breite": null, "aermel": null, "bund": null, "oberschenkel": null, "innenbein": null, "gesamtlaenge": null, "beinoeffnung": null}, "titel": "der Titel allein", "marke": "Marke oder leer", "artikel": "kurzer Name für die Liste, z. B. Zip-Hoodie grau", "groesse": "M oder __", "text": "die fertige Beschreibung nach der Vorlage, ohne Titel", "einkauf": 12.0 oder null, "versand": 4.5 oder null}
 In "masse" stehen Zahlen in cm (z. B. 41 oder 41.5) oder null, wenn das Maß nirgends steht.`;
 const DESC_ERR = { not_granted: 'Du hast die KI hier nicht erlaubt. Ohne Erlaubnis gibt es keine Beschreibung.', sampling_disabled: 'Die KI ist für dein Konto hier nicht verfügbar.', rate_limited: 'Gerade zu viele Anfragen. Versuch es in ein paar Minuten nochmal.', session_expired: 'Bitte melde dich neu an.', image_rejected: 'Ein Foto konnte nicht gelesen werden.', refused: 'Die KI wollte zu diesen Fotos nichts schreiben.', invalid_json: 'Die Antwort war unvollständig. Bitte nochmal versuchen.' };
 const OFF = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed', 'images_unavailable'];
@@ -1531,29 +1534,52 @@ async function addBatchItem(b) {
   if (await saveItem(it)) { b.itemId = it.id; b.saveErr = false; toast(old ? `Nr. ${it.nr} aktualisiert` : `Nr. ${it.nr} angelegt: ${it.name}`); }
   else b.saveErr = true;
 }
-// Maße aus dem JSON in die "__ cm"-Lücken schreiben; bei Hosen W/L aus Bund und Innenbein
+// Maße vom Zettel sicher in die Beschreibung: Zettel-Text selbst auswerten (L, B, BÖ, OB, IB, P …), Lücken füllen, bei Hosen W/L rechnen
+const HOSE_RE = /hose|jeans|denim|chino|cargo|jogger|shorts|trackpants|leggings/i;
+function parseZettel(t) {
+  const o = {}; t = String(t || '').replace(/\r/g, '');
+  const n = (x) => { const v = num(x); return v != null && v > 0 && v < 300 ? v : null; };
+  for (const m of t.matchAll(/(?:^|[\s,;|])(BÖ|Bö|BO|OB|Ob|IB|Ib|GL|Gl|A-A|Ä|ä|L|B|P|EK|VS)\s*[:=.]?\s*(\d+(?:[.,]\d+)?)/g)) {
+    const k = m[1].toUpperCase().replace('BO', 'BÖ'); if (o[k] == null) o[k] = k === 'P' || k === 'EK' || k === 'VS' ? num(m[2]) : n(m[2]);
+  }
+  return o;
+}
 function fillMasse(text, titel, r) {
-  const m = (r && typeof r.masse === 'object' && r.masse) || {};
-  const val = (k) => { const v = typeof m[k] === 'number' ? m[k] : num(String(m[k] ?? '')); return v != null && v > 0 && v < 300 ? Math.round(v * 2) / 2 : null; };
-  const de = (v) => String(v).replace('.', ',');
-  const LBL = [['laenge', /^(\s*Länge:\s*)__(\s*cm)/im], ['breite', /^(\s*Breite[^:\n]*:\s*)__(\s*cm)/im], ['aermel', /^(\s*Ärmellänge:\s*)__(\s*cm)/im], ['bund', /^(\s*Bundweite:\s*)__(\s*cm)/im], ['innenbein', /^(\s*Innenbeinlänge:\s*)__(\s*cm)/im], ['gesamtlaenge', /^(\s*Gesamtlänge:\s*)__(\s*cm)/im], ['beinoeffnung', /^(\s*Beinöffnung:\s*)__(\s*cm)/im]];
-  for (const [k, re] of LBL) { const v = val(k); if (v != null) text = text.replace(re, (_, a, b) => a + de(v) + b); }
-  // Hosen: fehlende Maßzeilen ergänzen, wenn die KI sie vergessen hat
-  const isHose = /Bundweite|Innenbein/i.test(text) || val('bund') != null || val('innenbein') != null;
+  r = r || {};
+  const z = parseZettel(r.zettel_text), hasZ = Array.isArray(r.zettel) && r.zettel.length > 0 || Object.keys(z).length > 0;
+  const isHose = r.art === 'hose' || HOSE_RE.test((r.artikel || '') + ' ' + titel) || /Bundweite|Innenbein/i.test(text);
+  const m0 = (typeof r.masse === 'object' && r.masse) || {};
+  const mv = (k) => { const v = typeof m0[k] === 'number' ? m0[k] : num(String(m0[k] ?? '')); return v != null && v > 0 && v < 300 ? v : null; };
+  const M = {};
+  for (const k of ['laenge', 'breite', 'aermel', 'bund', 'oberschenkel', 'innenbein', 'gesamtlaenge', 'beinoeffnung']) M[k] = mv(k);
+  // Was wörtlich auf dem Zettel steht, gewinnt
+  if (isHose) { if (z.L != null) M.gesamtlaenge = z.L; if (z.GL != null) M.gesamtlaenge = z.GL; if (z.B != null) M.bund = z.B; if (z['BÖ'] != null) M.beinoeffnung = z['BÖ']; if (z.OB != null) M.oberschenkel = z.OB; if (z.IB != null) M.innenbein = z.IB; M.laenge = null; M.breite = null; }
+  else { if (z.L != null) M.laenge = z.L; if (z.B != null) M.breite = z.B; if (z['A-A'] != null) M.breite = z['A-A']; if (z['Ä'] != null) M.aermel = z['Ä']; }
+  const de = (v) => String(Math.round(v * 2) / 2).replace('.', ',');
+  const LBL = isHose ? [['bund', 'Bundweite'], ['oberschenkel', 'Oberschenkel'], ['innenbein', 'Innenbeinlänge'], ['gesamtlaenge', 'Gesamtlänge'], ['beinoeffnung', 'Beinöffnung']] : [['laenge', 'Länge'], ['breite', 'Breite (Achsel zu Achsel)'], ['aermel', 'Ärmellänge']];
+  const have = LBL.filter(([k]) => M[k] != null);
+  if (have.length) {
+    // Maßblock neu aufbauen: alte Maßzeilen raus, saubere Zeilen an dieselbe Stelle
+    const lines = text.split('\n'), isM = (l) => /^\s*(Bundweite|Oberschenkel\w*|Innenbeinlänge|Innenbein|Gesamtlänge|Beinöffnung|Länge|Breite[^:]*|Ärmellänge|Bund|Taille)\s*:/i.test(l);
+    let at = lines.findIndex(isM); const rest = lines.filter((l) => !isM(l));
+    const blk = have.map(([k, l]) => `${l}: ${de(M[k])} cm`).concat(hasZ ? [] : LBL.filter(([k]) => M[k] == null).map(([, l]) => `${l}: __ cm`));
+    if (at < 0) { const h = rest.findIndex((l) => /^Maße/i.test(l)); if (h >= 0) at = h + 1; else { const sh = rest.findIndex((l) => l.includes('📦')); at = sh > 0 ? sh : rest.length; blk.unshift('Maße (flach gemessen):'); blk.push(''); } }
+    else at = Math.min(at, rest.length);
+    rest.splice(at, 0, ...blk); text = rest.join('\n').replace(/\n{3,}/g, '\n\n');
+  } else if (hasZ) text = text.replace(/^.*:\s*__\s*cm\s*\n?/gim, '');
   let size = '';
-  if (isHose) {
-    const add = [['bund', 'Bundweite'], ['innenbein', 'Innenbeinlänge'], ['gesamtlaenge', 'Gesamtlänge'], ['beinoeffnung', 'Beinöffnung']].filter(([k, l]) => val(k) != null && !new RegExp(l + ':', 'i').test(text));
-    if (add.length) { const lines = add.map(([k, l]) => `${l}: ${de(val(k))} cm`).join('\n'); const i = text.indexOf('📦'); text = i > 0 ? text.slice(0, i).trimEnd() + '\n' + lines + '\n\n' + text.slice(i) : text + '\n\n' + lines; }
-    const b = val('bund'), ib = val('innenbein');
-    if (b != null && ib != null && b > 25 && b < 70 && ib > 50 && ib < 110) {
-      size = `W${Math.round(b * 2 / 2.54)}/L${Math.round(ib / 2.54)}`;
-      text = text.replace(/Größe\s+(__|W?\d+\s*\/\s*L?\d+|W\d+\s*L\d+)/i, 'Größe ' + size);
-      titel = titel.replace(/Gr\.\s*(__|W?\d+\s*\/\s*L?\d+|W\d+\s*L\d+)/i, 'Gr. ' + size);
-      if (!/Gr\./.test(titel) && titel) titel = (titel + ' Gr. ' + size).slice(0, 80);
-    }
+  if (isHose && M.bund != null && M.bund > 25 && M.bund < 75) {
+    const W = Math.round(M.bund * 2 / 2.54);
+    let L = M.innenbein != null && M.innenbein > 50 && M.innenbein < 110 ? Math.round(M.innenbein / 2.54) : null;
+    if (L == null) { const e = String(r.etikett || '').match(/L\s*(\d{2})/i); if (e) L = +e[1]; }
+    size = L ? `W${W}/L${L}` : `W${W}`;
+    const SZ = /(Größe|Gr\.)\s*(__|W?\d+\s*\/\s*L?\d+|W\d+\s*L\d+|W\d+|\d{2})/i;
+    text = text.replace(SZ, (_, a) => a + ' ' + size);
+    if (SZ.test(titel)) titel = titel.replace(SZ, (_, a) => a + ' ' + size); else if (titel) titel = (titel + ' Gr. ' + size).slice(0, 80);
   }
   if (!size) { const e = typeof r.etikett === 'string' ? r.etikett.trim() : ''; if (e && e.length <= 12) { text = text.replace(/Größe\s+__/, 'Größe ' + e); titel = titel.replace(/Gr\.\s*__/, 'Gr. ' + e); } }
-  return { text, titel, size };
+  const ek = z.P != null ? z.P : z.EK != null ? z.EK : null, vs = z.VS != null ? z.VS : null;
+  return { text, titel, size, ek, vs };
 }
 async function writeDesc(b, again) {
   if (b.state === 'run') return;   // läuft schon (sonst kommt die Beschreibung doppelt)
@@ -1592,7 +1618,7 @@ async function writeDesc(b, again) {
     if (size && size !== '__' && !/gr\./i.test(name)) name += ', Gr. ' + size;
     b.text = text; b.titel = titel; b.state = 'done';
     const pr = (v) => { const n = typeof v === 'number' ? v : num(v); return n != null && n >= 0 && n < 10000 ? Math.round(n * 100) / 100 : null; };
-    const ek = pr(r.einkauf), vs = pr(r.versand);
+    const ek = pr(r.einkauf) ?? pr(fx.ek), vs = pr(r.versand) ?? (r.einkauf == null ? pr(fx.vs) : null);
     src.forEach((p) => { p.zettel = false; });
     if (Array.isArray(r.zettel)) r.zettel.forEach((k) => { const p = src[Number(k)]; if (p) p.zettel = true; });
     src.forEach((p) => { if (p.zettel && p.state === 'wait') zettelDone(p); }); src.forEach(drawCard); updTools();
