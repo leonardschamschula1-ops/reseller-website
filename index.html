@@ -948,19 +948,35 @@ async function drawAccount() {
   const on = !!konto.gmail;
   $('#gmPill').textContent = on ? 'Verbunden' : 'Nicht verbunden'; $('#gmPill').classList.toggle('on', on);
   $('#gmOff').hidden = !on;
-  $('#gmCon').textContent = !acc ? 'So verbindest du Gmail' : on ? 'Neu verbinden' : 'Gmail verbinden';
-  if (!acc) $('#gmTxt').textContent = 'Verbinde dein Gmail in den Einstellungen deines Kontos unter „Connectors“ und tipp dann hier auf „Verbindung testen“. Die App liest nur, sie schreibt und löscht nichts.';
+  $('#gmCon').textContent = on ? 'Neu verbinden' : 'Gmail verbinden';
+  if (on && konto.gmailAdresse) $('#gmTxt').textContent = 'Verbunden mit ' + konto.gmailAdresse + '. Die App liest nur Vinted-Mails, sie schreibt und löscht nichts.';
+  else if (!acc) $('#gmTxt').textContent = 'Tipp auf „Gmail verbinden“ und erlaube der App den Zugriff. Ist Gmail in deinem Konto noch nicht verbunden, zeigt dir die App, wie das geht. Die App liest nur, sie schreibt und löscht nichts.';
 }
 async function saveKonto(p) { konto = { ...konto, ...p }; if (col) { try { await col.doc('_konto').set(konto); } catch (e) {} } drawAccount(); }
+// Welches Postfach ist verbunden, und wann kam die letzte Vinted-Mail dort an?
+async function gmLast(mcp) {
+  const r = await mcp.callTool('Gmail', 'search_threads', { query: 'from:vinted', pageSize: 1, view: 'THREAD_VIEW_SUMMARY' });
+  const t = ((r.payload && r.payload.threads) || [])[0], m = t && t.messages && t.messages[0];
+  const s = await mcp.callTool('Gmail', 'search_threads', { query: 'from:vinted subject:(Transaktion abgeschlossen)', pageSize: 1, view: 'THREAD_VIEW_SUMMARY' }).catch(() => null);
+  const t2 = s && ((s.payload && s.payload.threads) || [])[0], m2 = t2 && t2.messages && t2.messages[0];
+  return { adr: m && (m.toRecipients || [])[0] || '', last: m && m.date ? m.date.slice(0, 10) : '', lastSale: m2 && m2.date ? m2.date.slice(0, 10) : '' };
+}
+function gmInfoText(i) {
+  const de = (d) => d ? d.split('-').reverse().join('.') : '';
+  if (!i.last) return 'Gmail ist verbunden, aber in diesem Postfach gibt es keine Vinted-Mails. Wahrscheinlich ist dein Vinted-Konto mit einer anderen E-Mail-Adresse angemeldet.';
+  const alt = (Date.now() - new Date(i.last).getTime()) / 864e5;
+  let t = `Gmail ist verbunden${i.adr ? ' (' + i.adr + ')' : ''}. Letzte Vinted-Mail: ${de(i.last)}${i.lastSale ? ', letzte Verkaufsmail: ' + de(i.lastSale) : ''}.`;
+  if (alt > 21) t += ' Seitdem kommen hier keine Vinted-Mails mehr an. Entweder sind in Vinted die E-Mails aus (Einstellungen → Benachrichtigungen) oder dein Vinted-Konto nutzt eine andere E-Mail-Adresse. Dann verbinde das Gmail-Postfach, das bei Vinted hinterlegt ist.';
+  return t;
+}
 async function gmTest() {
   const res = $('#gmRes'); res.textContent = 'Prüfe Gmail …';
   const mcp = window.claude ? await claude.use('mcp').catch(() => null) : null;
   if (!mcp) { res.textContent = 'Gmail ist in dieser Ansicht nicht verfügbar.'; return false; }
   try {
-    const r = await mcp.callTool('Gmail', 'search_threads', { query: 'from:vinted', pageSize: 20, view: 'THREAD_VIEW_IDS_ONLY' });
-    const n = ((r.payload && r.payload.threads) || []).length;
-    res.textContent = n ? `Verbunden. ${n >= 20 ? 'Mindestens 20' : n} Vinted-Mails gefunden.` : 'Verbunden, aber noch keine Vinted-Mails gefunden. Schalte in Vinted die E-Mail-Benachrichtigungen ein.';
-    await saveKonto({ gmail: true, gmailSeit: konto.gmailSeit || today() });
+    const info = await gmLast(mcp);
+    res.textContent = gmInfoText(info);
+    await saveKonto({ gmail: true, gmailSeit: konto.gmailSeit || today(), gmailAdresse: info.adr || konto.gmailAdresse || '' });
     return true;
   } catch (e) {
     res.textContent = MCP_ERR[e && e.code] || 'Gmail konnte nicht gelesen werden.';
@@ -973,8 +989,8 @@ $('section[data-view=account]').addEventListener('click', (e) => { const b = e.t
 $('#gmCon').onclick = async () => {
   const acc = await accP;
   if (acc && acc.gmailConnect) { try { await acc.gmailConnect(); } catch (e) { $('#gmRes').textContent = MCP_ERR[e && e.code] || 'Verbinden hat nicht geklappt.'; return; } }
-  else { $('#gmRes').textContent = 'Öffne die Einstellungen deines Kontos → Connectors → Gmail und verbinde es. Danach hier „Verbindung testen“.'; return; }
-  gmTest();
+  const ok = await gmTest();
+  if (!ok && !acc) $('#gmRes').textContent += ' So geht es: claude.ai → Einstellungen → Connectors → Gmail → Verbinden (mit der E-Mail-Adresse, die auch bei Vinted hinterlegt ist). Danach hier nochmal tippen.';
 };
 $('#gmOff').onclick = async () => { const acc = await accP; if (acc && acc.gmailDisconnect) { try { await acc.gmailDisconnect(); } catch (e) {} } await saveKonto({ gmail: false }); $('#gmRes').textContent = 'Gmail ist getrennt.'; };
 $('#acOut').onclick = async () => { const acc = await accP; if (acc && acc.logout) acc.logout(); };
@@ -1769,7 +1785,9 @@ $('#gmGo').onclick = async () => {
       const it = bestItem(f.title, pool); if (it) pool.splice(pool.indexOf(it), 1);
       props.push({ kind: 'sold', title: f.title, date: f.date, price: f.price, mailId: f.mailId, itemId: it ? it.id : '', on: !!it });
     }
-    note.textContent = found.length ? `${found.length} neue Verkaufsmail${found.length === 1 ? '' : 's'} gefunden.` : 'Keine neuen Verkaufsmails gefunden. Falls du sicher verkauft hast: In Vinted unter Einstellungen → Benachrichtigungen die E-Mails einschalten.';
+    let none = 'Keine neuen Verkaufsmails gefunden.';
+    if (!found.length) { try { none += ' ' + gmInfoText(await gmLast(mcp)); } catch (e2) {} }
+    note.textContent = found.length ? `${found.length} neue Verkaufsmail${found.length === 1 ? '' : 's'} gefunden.` : none;
     showVor(props, 'Aus Gmail. Prüf die Zuordnung und tipp dann auf „Ausgewählte übernehmen“. Der Betrag ist das, was Vinted dir für den Artikel gutgeschrieben hat.');
   } catch (e) {
     note.textContent = MCP_ERR[e && e.code] || (e && e.code === 'tool_error' ? 'Gmail hat einen Fehler gemeldet: ' + (e.message || '') : 'Gmail konnte nicht gelesen werden. Versuch es nochmal.');
