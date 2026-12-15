@@ -77,6 +77,9 @@ td .lk:hover{text-decoration:underline}
 .an .shots img{width:100%;height:100%;object-fit:cover}
 .an .shots button{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:14px;line-height:26px;padding:0}
 .an .drop{min-height:150px;margin:12px 0 0}
+.lo-v{font:700 22px "Space Grotesk",sans-serif;margin:0 0 4px}
+.lo-v.ja{color:#4ade80}.lo-v.ha{color:#facc15}.lo-v.ne{color:#f87171}
+.res .total{margin:14px 0}
 .res{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 24px;min-height:240px}
 .res h3{font:700 18px "Space Grotesk",sans-serif;margin:18px 0 8px}
 .res h3:first-child{margin-top:0}
@@ -402,6 +405,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <details open><summary><span class="sg">Studio <i class="pb pro">Pro</i></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
       <a href="#fotos" data-nav="fotos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>Fotos &amp; Beschreibung</span></a>
       <a href="#analyse" data-nav="analyse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Account-Analyse</span></a>
+      <a href="#lohnt" data-nav="lohnt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.8 9.2a3 3 0 0 0-5.6 1.3c0 3.5 5.6 1.5 5.6 5 0 1.7-1.3 2.5-2.8 2.5s-2.5-.7-2.9-1.8M12 5.5v1.7M12 17.8v1.7"/></svg><span>Lohnt sich das?</span></a>
       <a href="#coach" data-nav="coach"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>KI-Coach</span></a>
     </details>
     <details open><summary><span class="sg">Bots <i class="pb eli">Elite</i></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
@@ -462,7 +466,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
           <div style="font-weight:600">Meldegrenze der Plattformen (DAC7) <span id="dacYear"></span></div>
           <div class="note" id="dacTxt"></div>
           <div class="meter"><div id="dacBar" style="width:0"></div></div>
-          <div class="note">Ab 30 Verkäufen oder 2.000 € im Jahr melden Plattformen deine Verkäufe ans Finanzamt.</div>
+          <div class="note">Ab 30 Verkäufen oder 2.000 € im Jahr melden Plattformen deine Verkäufe ans Finanzamt. Die Grenze gilt für jede Plattform einzeln.</div>
+        </div>
+        <div style="margin-top:22px">
+          <h2>Umsatz pro Plattform</h2>
+          <div id="plats"></div>
         </div>
       </div>
     </div>
@@ -604,6 +612,36 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div>
         <div class="res" id="anRes"><p class="note">Hier erscheint die Analyse. Preise bewertet die KI nicht, die legst du selbst fest.</p></div>
         <p class="note" id="anWhen"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- LOHNT SICH DAS -->
+<section data-view="lohnt">
+  <div class="wrap">
+    <div class="an">
+      <div>
+        <h2>Lohnt sich das?</h2>
+        <p class="note">Du stehst im Laden oder auf dem Flohmarkt? Mach 1 bis 4 Fotos (Vorderseite, Etikett, Details) und gib den Preis ein. Die KI schätzt, für wie viel du es weiterverkaufen kannst und was du höchstens zahlen solltest.</p>
+        <div class="drop" id="loDrop">
+          <div class="note">Fotos hier reinziehen</div>
+          <button class="btn small pri" id="loPick" type="button">Fotos machen oder auswählen</button>
+          <input type="file" id="loFile" accept="image/*" multiple hidden>
+        </div>
+        <div class="shots" id="loShots"></div>
+        <div class="f" style="margin-top:14px">
+          <label>Preis, den du zahlen würdest (€, mit Versand)<input id="loPreis" inputmode="decimal" placeholder="z. B. 8,00"></label>
+          <label>Was weißt du noch? (optional)<textarea id="loText" rows="3" placeholder="z. B. kleiner Fleck am Ärmel, Größe M"></textarea></label>
+        </div>
+        <div class="acts" style="justify-content:flex-start">
+          <button class="btn pri" id="loGo" type="button">Prüfen</button>
+          <button class="btn ghost" id="loStop" type="button" hidden>Stopp</button>
+        </div>
+        <p class="note" id="loNote"></p>
+      </div>
+      <div>
+        <div class="res" id="loRes"><p class="note">Hier steht gleich, ob sich der Kauf lohnt. Die KI schätzt nur, die Entscheidung triffst du.</p></div>
       </div>
     </div>
   </div>
@@ -776,6 +814,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <label>Verkauft am<input name="sellDate" type="date"></label>
     <label>Gekauft am<input name="buyDate" type="date"></label>
     <label>Quelle<input name="source" placeholder="z. B. Flohmarkt, Vinted"></label>
+    <label>Verkauft auf<select name="platform"><option>Vinted</option><option>Kleinanzeigen</option><option>eBay</option><option>Depop</option><option>Sonstiges</option></select></label>
     <div class="w thumbrow"><span class="th" id="dlgThumb"></span><button class="btn small" type="button" id="thPick">Foto wählen</button><button class="btn small ghost" type="button" id="thDel">Foto entfernen</button><input type="file" id="thFile" accept="image/*" hidden></div>
     <label class="w">Link zum Inserat<input name="url" type="url" inputmode="url" placeholder="https://www.vinted.de/items/…"></label>
     <label class="w">Beschreibung<textarea name="desc" rows="5"></textarea></label>
@@ -795,6 +834,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div class="f">
     <label>Verkaufspreis (€)<input name="sell" inputmode="decimal" required></label>
     <label>Verkauft am<input name="sellDate" type="date" required></label>
+    <label class="w">Verkauft auf<select name="platform"><option>Vinted</option><option>Kleinanzeigen</option><option>eBay</option><option>Depop</option><option>Sonstiges</option></select></label>
   </div>
   <div class="hint" id="sellHint"></div>
   <div class="acts"><button type="button" class="btn" id="sellCancel">Abbrechen</button><span class="sp"></span><button type="button" class="btn" id="sellLater">Verkauft, Preis später</button><button type="submit" class="btn pri">Als verkauft speichern</button></div>
@@ -834,6 +874,8 @@ const costOf = (it) => it.buy == null && it.buyShip == null ? null : Math.round(
 const needsPrice = (it) => it.status === 'Verkauft' && it.sell == null;
 const inStock = (it) => it.sell == null && it.status !== 'Verkauft';
 const profitOf = (it) => it.sell != null ? Math.round((it.sell - (costOf(it) || 0)) * 100) / 100 : null;
+const PLATS = ['Vinted', 'Kleinanzeigen', 'eBay', 'Depop', 'Sonstiges'];
+const platOf = (it) => { const p = String(it.platform || '').trim().toLowerCase(); return PLATS.find((x) => x.toLowerCase() === p) || (/klein|ebay-?k/.test(p) ? 'Kleinanzeigen' : /ebay/.test(p) ? 'eBay' : /depop/.test(p) ? 'Depop' : p ? 'Sonstiges' : 'Vinted'); };
 // Gewinnfarben wie in der Tabelle
 const pColor = (p) => p == null ? '' : 'color:#fff;background:' + (p < 0 ? 'rgba(239,68,68,.35)' : p < 5 ? 'rgba(245,158,11,.30)' : p < 10 ? 'rgba(234,179,8,.24)' : p < 15 ? 'rgba(132,204,22,.22)' : p < 25 ? 'rgba(34,197,94,.28)' : p < 40 ? 'rgba(34,197,94,.42)' : 'rgba(22,163,74,.7)');
 
@@ -848,7 +890,7 @@ function toast(msg, undo) {
 }
 
 /* ---------- Ansichten ---------- */
-const VIEWS = ['uebersicht', 'artikel', 'fotos', 'analyse', 'abgleich', 'account', 'plaene', 'snipebot', 'coach'];
+const VIEWS = ['uebersicht', 'artikel', 'fotos', 'analyse', 'abgleich', 'account', 'plaene', 'snipebot', 'coach', 'lohnt'];
 function markNav() {
   const h = location.hash.slice(1), v = VIEWS.includes(h) ? h : 'uebersicht';
   $$('.side nav a').forEach((a) => { const on = a.dataset.nav === v && (!a.dataset.f || a.dataset.f === filter); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -927,10 +969,17 @@ function renderDash() {
 
   // DAC7
   const y = month.slice(0, 4), ys = sold.filter((i) => i.sellDate && i.sellDate.startsWith(y));
-  const yn = ys.length, yr = ys.reduce((s, i) => s + i.sell, 0);
+  const py = {}; for (const i of ys) { const k = platOf(i), o = py[k] || (py[k] = { n: 0, r: 0 }); o.n++; o.r += i.sell; }
+  // Die Grenze gilt je Plattform: die Plattform zeigen, die am nächsten dran ist
+  const [dk, dv] = Object.entries(py).sort((a, b) => Math.max(b[1].n / 30, b[1].r / 2000) - Math.max(a[1].n / 30, a[1].r / 2000))[0] || ['Vinted', { n: 0, r: 0 }];
   $('#dacYear').textContent = y;
-  $('#dacTxt').textContent = `${yn} von 30 Verkäufen · ${eur0(yr)} von 2.000 €`;
-  $('#dacBar').style.width = Math.min(100, Math.max(yn / 30, yr / 2000) * 100) + '%';
+  $('#dacTxt').textContent = `${Object.keys(py).length > 1 ? dk + ': ' : ''}${dv.n} von 30 Verkäufen · ${eur0(dv.r)} von 2.000 €`;
+  $('#dacBar').style.width = Math.min(100, Math.max(dv.n / 30, dv.r / 2000) * 100) + '%';
+
+  // Umsatz pro Plattform (alle Verkäufe)
+  const pa = {}; for (const i of sold) { const k = platOf(i), o = pa[k] || (pa[k] = { n: 0, r: 0, p: 0 }); o.n++; o.r += i.sell; o.p += profitOf(i) || 0; }
+  const pl = Object.entries(pa).sort((a, b) => b[1].r - a[1].r), pmax = Math.max(1, ...pl.map((x) => x[1].r));
+  $('#plats').innerHTML = pl.length ? pl.map(([k, v]) => `<div class="hbar"><div title="${esc(k)}">${esc(k)} <span class="note">(${v.n})</span></div><div class="tr"><div style="width:${Math.max(2, v.r / pmax * 100)}%"></div></div><div class="vv">${esc(eur0(v.r))}</div></div>`).join('') + `<div class="note">Gewinn: ${pl.map(([k, v]) => esc(k) + ' ' + esc(eur0(v.p))).join(' · ')}</div>` : '<p class="note">Noch keine Verkäufe.</p>';
 }
 
 /* ---------- Account ---------- */
@@ -1075,7 +1124,7 @@ $('#mPrev').onclick = () => { month = addMon(month, -1); renderDash(); };
 $('#mNext').onclick = () => { month = addMon(month, 1); renderDash(); };
 
 /* ---------- Speichern ---------- */
-const clean = (it) => { const o = {}; for (const k of ['nr', 'name', 'brand', 'status', 'buy', 'buyShip', 'sell', 'buyDate', 'sellDate', 'source', 'notes', 'desc', 'url', 'thumb']) o[k] = it[k] ?? null; return o; };
+const clean = (it) => { const o = {}; for (const k of ['nr', 'name', 'brand', 'status', 'buy', 'buyShip', 'sell', 'buyDate', 'sellDate', 'source', 'platform', 'notes', 'desc', 'url', 'thumb']) o[k] = it[k] ?? null; return o; };
 async function saveItem(it) {
   const i = items.findIndex((x) => x.id === it.id);
   const prev = i >= 0 ? items[i] : null;
@@ -1103,7 +1152,7 @@ function openEdit(id) {
   f.name.value = it ? it.name || '' : ''; f.brand.value = it ? it.brand || '' : ''; f.status.value = it ? it.status : 'Auf Lager';
   f.buy.value = it && it.buy != null ? String(it.buy).replace('.', ',') : ''; f.buyShip.value = it && it.buyShip != null ? String(it.buyShip).replace('.', ',') : ''; f.buyDate.value = it ? it.buyDate || '' : today();
   f.sell.value = it && it.sell != null ? String(it.sell).replace('.', ',') : ''; f.sellDate.value = it ? it.sellDate || '' : '';
-  f.source.value = it ? it.source || '' : ''; f.notes.value = it ? it.notes || '' : ''; f.desc.value = it ? it.desc || '' : ''; f.url.value = it ? it.url || '' : '';
+  f.source.value = it ? it.source || '' : ''; f.platform.value = platOf(it || {}); f.notes.value = it ? it.notes || '' : ''; f.desc.value = it ? it.desc || '' : ''; f.url.value = it ? it.url || '' : '';
   dlgThumb = it && thumbOk(it.thumb) ? it.thumb : null; drawDlgThumb();
   $('#delBtn').hidden = !it; $('#delBtn').textContent = 'Löschen'; $('#delBtn').dataset.c = '';
   dlgCalc(); if (it && needsPrice(it)) $('#dlgHint').textContent = 'Verkauft, aber noch ohne Verkaufspreis. Trag ihn hier ein.';
@@ -1122,7 +1171,7 @@ $('#frm').addEventListener('submit', async (e) => {
   const it = editId ? { ...items.find((x) => x.id === editId) } : { id: newId(), nr: nextNr() };
   it.name = f.name.value.trim(); it.brand = f.brand.value.trim() || null; it.status = f.status.value;
   it.buy = num(f.buy.value); it.buyShip = num(f.buyShip.value); it.buyDate = f.buyDate.value || null; it.sell = num(f.sell.value); it.sellDate = f.sellDate.value || null;
-  it.source = f.source.value.trim() || null; it.notes = f.notes.value.trim() || null; it.desc = f.desc.value.trim() || null; it.url = /^https:\/\//i.test(f.url.value.trim()) ? f.url.value.trim() : null;
+  it.source = f.source.value.trim() || null; it.platform = f.platform.value; it.notes = f.notes.value.trim() || null; it.desc = f.desc.value.trim() || null; it.url = /^https:\/\//i.test(f.url.value.trim()) ? f.url.value.trim() : null;
   it.thumb = dlgThumb || null;
   if (it.sell != null) it.status = 'Verkauft';
   else if (it.status === 'Auf Lager' && it.url) it.status = 'Online';   // mit Link ist er online
@@ -1152,20 +1201,20 @@ $('#delBtn').onclick = () => { const b = $('#delBtn'); if (!b.dataset.c) { b.dat
 let sellId = null;
 function openSell(id) {
   const it = items.find((x) => x.id === id); if (!it) return; sellId = id;
-  const f = $('#sellFrm'); f.sell.value = ''; f.sellDate.value = it.sellDate || today(); $('#sellLater').hidden = needsPrice(it);
+  const f = $('#sellFrm'); f.sell.value = ''; f.sellDate.value = it.sellDate || today(); f.platform.value = platOf(it); $('#sellLater').hidden = needsPrice(it);
   $('#sellTitle').textContent = `Nr. ${it.nr} verkauft`; $('#sellHint').textContent = `${it.brand ? it.brand + ' · ' : ''}${it.name} · Einkauf ${eur(costOf(it))}`;
   $('#sellDlg').showModal(); setTimeout(() => f.sell.focus(), 30);
 }
 $('#sellCancel').onclick = () => $('#sellDlg').close();
 $('#sellLater').onclick = async () => {
   const f = $('#sellFrm'), it = { ...items.find((x) => x.id === sellId) }; if (!it.id) return;
-  it.status = 'Verkauft'; it.sell = null; it.sellDate = f.sellDate.value || today();
+  it.status = 'Verkauft'; it.sell = null; it.sellDate = f.sellDate.value || today(); it.platform = f.platform.value;
   $('#sellDlg').close(); if (await saveItem(it)) toast(`Nr. ${it.nr} verkauft · Preis fehlt noch`);
 };
 $('#sellFrm').sell.addEventListener('input', (e) => { const it = items.find((x) => x.id === sellId), v = num(e.target.value); if (it && v != null) $('#sellHint').textContent = `Gewinn: ${eur(v - (costOf(it) || 0))}`; });
 $('#sellFrm').addEventListener('submit', async (e) => {
   e.preventDefault(); const f = $('#sellFrm'), it = { ...items.find((x) => x.id === sellId) }, v = num(f.sell.value);
-  if (v == null) return; it.sell = v; it.sellDate = f.sellDate.value || today(); it.status = 'Verkauft';
+  if (v == null) return; it.sell = v; it.sellDate = f.sellDate.value || today(); it.platform = f.platform.value; it.status = 'Verkauft';
   $('#sellDlg').close(); if (await saveItem(it)) toast(`Nr. ${it.nr} verkauft · Gewinn ${eur(profitOf(it))}`);
 });
 
@@ -1210,7 +1259,7 @@ function mapRows(rows) {
   if (hi < 0) return [];
   const H = rows[hi].map((c) => String(c || '').toLowerCase());
   const f = (re) => H.findIndex((h) => re.test(h));
-  const ix = { nr: f(/^nr|nummer|^id$/), name: f(/artikel|bezeichnung|^name/), status: f(/status/), buy: f(/einkauf.*preis|^ek|einkaufspreis|kaufpreis/), buyShip: f(/versand/), desc: f(/beschreib/), sell: f(/verkauf.*preis|^vk|verkaufspreis/), buyDate: f(/einkauf.*datum|gekauft/), sellDate: f(/verkauf.*datum|verkauft am/), brand: f(/marke|brand/), source: f(/quelle|herkunft/), notes: f(/notiz|bemerk/) };
+  const ix = { nr: f(/^nr|nummer|^id$/), name: f(/artikel|bezeichnung|^name/), status: f(/status/), buy: f(/einkauf.*preis|^ek|einkaufspreis|kaufpreis/), buyShip: f(/versand/), desc: f(/beschreib/), sell: f(/verkauf.*preis|^vk|verkaufspreis/), buyDate: f(/einkauf.*datum|gekauft/), sellDate: f(/verkauf.*datum|verkauft am/), brand: f(/marke|brand/), source: f(/quelle|herkunft/), platform: f(/plattform|platform|verkauft auf/), notes: f(/notiz|bemerk/) };
   const used = new Set(items.map((i) => +i.nr)); let n = nextNr();
   const out = [];
   for (const r of rows.slice(hi + 1)) {
@@ -1219,7 +1268,7 @@ function mapRows(rows) {
     let nr = parseInt(g('nr'), 10); if (!nr || used.has(nr)) { while (used.has(n)) n++; nr = n; } used.add(nr);
     const sell = num(g('sell'));
     const st = String(g('status') || '').trim();
-    out.push({ id: newId() + out.length, nr, name, brand: String(g('brand') ?? '').trim() || null, buy: num(g('buy')), buyShip: num(g('buyShip')), desc: String(g('desc') ?? '').trim() || null, sell, buyDate: toISO(g('buyDate')), sellDate: toISO(g('sellDate')), source: String(g('source') ?? '').trim() || null, notes: String(g('notes') ?? '').trim() || null, status: sell != null ? 'Verkauft' : (['Auf Lager', 'Online'].includes(st) ? st : 'Auf Lager') });
+    out.push({ id: newId() + out.length, nr, name, brand: String(g('brand') ?? '').trim() || null, buy: num(g('buy')), buyShip: num(g('buyShip')), desc: String(g('desc') ?? '').trim() || null, sell, buyDate: toISO(g('buyDate')), sellDate: toISO(g('sellDate')), source: String(g('source') ?? '').trim() || null, platform: g('platform') ? platOf({ platform: g('platform') }) : null, notes: String(g('notes') ?? '').trim() || null, status: sell != null ? 'Verkauft' : (['Auf Lager', 'Online'].includes(st) ? st : 'Auf Lager') });
   }
   return out;
 }
@@ -1230,10 +1279,10 @@ $('#impGo').onclick = async () => {
   toast(`${ok} Artikel importiert`); pending = [];
 };
 $('#expBtn').onclick = async () => {
-  const H = ['Nr.', 'Artikel', 'Marke', 'Status', 'Einkaufspreis', 'Versand Einkauf', 'Einkauf gesamt', 'Verkaufspreis', 'Gewinn', 'Einkaufsdatum', 'Verkaufsdatum', 'Quelle', 'Notizen', 'Beschreibung'];
+  const H = ['Nr.', 'Artikel', 'Marke', 'Status', 'Einkaufspreis', 'Versand Einkauf', 'Einkauf gesamt', 'Verkaufspreis', 'Gewinn', 'Einkaufsdatum', 'Verkaufsdatum', 'Quelle', 'Plattform', 'Notizen', 'Beschreibung'];
   const q = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const n2 = (v) => v == null ? '' : String(v).replace('.', ',');
-  const lines = [H.join(';')].concat(items.slice().sort((a, b) => a.nr - b.nr).map((i) => [i.nr, i.name, i.brand, i.status, n2(i.buy), n2(i.buyShip), n2(costOf(i)), n2(i.sell), n2(profitOf(i)), dmy4(i.buyDate), dmy4(i.sellDate), i.source, i.notes, i.desc].map(q).join(';')));
+  const lines = [H.join(';')].concat(items.slice().sort((a, b) => a.nr - b.nr).map((i) => [i.nr, i.name, i.brand, i.status, n2(i.buy), n2(i.buyShip), n2(costOf(i)), n2(i.sell), n2(profitOf(i)), dmy4(i.buyDate), dmy4(i.sellDate), i.source, i.status === 'Verkauft' ? platOf(i) : '', i.notes, i.desc].map(q).join(';')));
   const data = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' });
   await saveFile('artikel_' + today() + '.csv', data);
 };
@@ -1799,6 +1848,86 @@ $('#anGo').onclick = async () => {
     if (c === 'cancelled') { if (e.text) $('#anRes').innerHTML = mdLite(e.text); $('#anNote').textContent = 'Gestoppt.'; }
     else { if (e && e.text) $('#anRes').innerHTML = mdLite(e.text); else $('#anRes').innerHTML = ''; $('#anNote').textContent = DESC_ERR[c] || 'Die Analyse hat nicht geklappt. Bitte nochmal versuchen.'; }
   } finally { anBusy = false; $('#anGo').disabled = false; $('#anStop').hidden = true; }
+};
+
+/* ---------- Lohnt sich das? ---------- */
+let loImgs = [], loBusy = false, loCtl = null, loLast = null;
+const LO_PROMPT = `Du hilfst einem Second-Hand-Reseller in Deutschland, der gebrauchte Markenkleidung günstig kauft und auf Vinted, Kleinanzeigen oder eBay weiterverkauft. Er steht gerade vor einem Artikel und will wissen, ob sich der Kauf lohnt. Du bekommst Fotos (Artikel, Etikett, Details), den Preis, den er zahlen würde, vielleicht eine Notiz und seine bisherigen Verkäufe.
+
+So gehst du vor:
+1. Erkenne Marke, Art, Modell, Material, Größe und Zustand auf den Fotos. Lies das Etikett. Achte auf Flecken, Löcher, Pilling, Fälschungsmerkmale.
+2. Schätze, für wie viel so ein Artikel gebraucht in Deutschland realistisch verkauft wird (nicht der Wunschpreis), als Spanne in Euro.
+3. Nutze seine bisherigen Verkäufe: Was hat er bei der Marke oder ähnlichen Teilen wirklich bekommen und wie lange hat es gedauert? Das zählt mehr als dein allgemeines Wissen.
+4. Ziel: mindestens doppelt so viel beim Verkauf wie beim Einkauf und mindestens 8 € Gewinn. Plattformgebühren zahlt bei Vinted der Käufer.
+5. "max_einkauf_eur" ist, was er höchstens zahlen sollte. "angebot_eur" ist ein guter erster Preisvorschlag zum Handeln.
+6. empfehlung: "kaufen", wenn der Preis klar unter max_einkauf liegt; "handeln", wenn er knapp drüber liegt oder knapp drunter; "lassen", wenn es sich nicht lohnt oder du Zweifel an Echtheit oder Zustand hast.
+7. Erfinde nichts. Wenn du die Marke nicht erkennst, sag das und sei vorsichtig.
+
+Antworte nur mit JSON:
+{"was": "Marke Art Farbe, Gr. X", "marke": "Marke oder null", "verkauf_von_eur": Zahl, "verkauf_bis_eur": Zahl, "max_einkauf_eur": Zahl, "angebot_eur": Zahl, "verkaufszeit": "schnell" oder "mittel" oder "langsam", "empfehlung": "kaufen" oder "handeln" oder "lassen", "grund": "2 bis 4 kurze Sätze auf Deutsch, warum", "achten": "worauf er vor dem Kauf noch schauen soll, kurz, oder leer"}`;
+function loContext() {
+  const sold = items.filter((i) => i.sell != null);
+  if (!sold.length) return 'Er hat noch keine Verkäufe in der App.';
+  const d = (a, b) => a && b ? Math.max(0, Math.round((new Date(b) - new Date(a)) / 864e5)) : null;
+  const rows = sold.slice().sort((a, b) => String(b.sellDate || '').localeCompare(String(a.sellDate || ''))).slice(0, 60).map((i) => { const t = d(i.buyDate, i.sellDate); return `- ${[i.brand, i.name].filter(Boolean).join(' · ')}: Einkauf ${costOf(i) ?? '?'} €, Verkauf ${i.sell} €${t != null ? `, ${t} Tage` : ''}`; });
+  const rev = sold.reduce((s, i) => s + i.sell, 0);
+  return `Seine bisherigen Verkäufe (${sold.length}, im Schnitt ${Math.round(rev / sold.length)} € pro Teil), neueste zuerst:\n${rows.join('\n')}`;
+}
+function drawLoShots() { $('#loShots').innerHTML = loImgs.map((f, k) => `<div><img src="${f.url}" alt="Foto ${k + 1}"><button type="button" data-rm="${k}" aria-label="Entfernen">×</button></div>`).join(''); }
+async function addLo(list) {
+  for (const f of list) {
+    if (!/^image\//.test(f.type)) continue;
+    if (loImgs.length >= 4) { toast('Höchstens 4 Fotos.'); break; }
+    const j = await kiJpeg(f); if (!j) { toast('Das Foto konnte nicht gelesen werden.'); continue; }
+    loImgs.push({ file: j, url: URL.createObjectURL(j) });
+  }
+  drawLoShots();
+}
+$('#loPick').onclick = () => $('#loFile').click();
+$('#loFile').addEventListener('change', (e) => { addLo([...e.target.files]); e.target.value = ''; });
+const loDrop = $('#loDrop');
+['dragenter', 'dragover'].forEach((t) => loDrop.addEventListener(t, (e) => { e.preventDefault(); loDrop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => loDrop.addEventListener(t, (e) => { e.preventDefault(); loDrop.classList.remove('over'); }));
+loDrop.addEventListener('drop', (e) => addLo([...e.dataTransfer.files]));
+$('#loShots').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; const k = +b.dataset.rm; URL.revokeObjectURL(loImgs[k].url); loImgs.splice(k, 1); drawLoShots(); });
+$('#loStop').onclick = () => loCtl && loCtl.abort();
+const loNum = (v) => { const n = typeof v === 'number' ? v : num(String(v ?? '')); return n != null && isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null; };
+function drawLo(r, preis) {
+  const emp = ['kaufen', 'handeln', 'lassen'].includes(r.empfehlung) ? r.empfehlung : 'handeln';
+  const lab = { kaufen: 'Kaufen', handeln: 'Handeln', lassen: 'Lieber lassen' }[emp], cls = { kaufen: 'ja', handeln: 'ha', lassen: 'ne' }[emp];
+  const von = loNum(r.verkauf_von_eur), bis = loNum(r.verkauf_bis_eur), mx = loNum(r.max_einkauf_eur), an = loNum(r.angebot_eur);
+  const mid = von != null && bis != null ? (von + bis) / 2 : von ?? bis;
+  const gew = mid != null && preis != null ? mid - preis : null;
+  const zeit = { schnell: 'schnell', mittel: 'mittel', langsam: 'langsam' }[r.verkaufszeit] || '–';
+  const kv = [['Verkauf etwa', von != null && bis != null ? `${eur0(von)} – ${eur0(bis)}` : von != null ? eur0(von) : '–'], ['Gewinn etwa', gew != null ? eur(gew) : '–'], ['Höchstens zahlen', mx != null ? eur(mx) : '–'], ['Angebot', an != null ? eur(an) : '–']];
+  $('#loRes').innerHTML = `<p class="lo-v ${cls}">${esc(lab)}</p><p><b>${esc(r.was || 'Artikel')}</b></p>
+    <div class="total">${kv.map(([k, v]) => `<div><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('')}</div>
+    <p class="note">Verkaufszeit: ${esc(zeit)}${preis != null ? ` · dein Preis: ${esc(eur(preis))}` : ''}</p>
+    <p>${esc(r.grund || '')}</p>${r.achten ? `<p class="note">Achte noch auf: ${esc(r.achten)}</p>` : ''}
+    <div class="acts" style="justify-content:flex-start"><button class="btn small pri" id="loAdd" type="button">Gekauft, als Artikel anlegen</button></div>`;
+}
+$('#loRes').addEventListener('click', async (e) => {
+  if (!e.target.closest('#loAdd') || !loLast) return;
+  const { r, preis, img } = loLast; e.target.disabled = true;
+  const it = { id: newId(), nr: nextNr(), name: String(r.was || 'Neuer Artikel').slice(0, 120), brand: r.marke && r.marke !== 'null' ? String(r.marke).slice(0, 60) : null, status: 'Auf Lager', buy: preis, buyShip: null, sell: null, buyDate: today(), sellDate: null, source: null, notes: null, desc: null, url: null, thumb: img ? await makeThumb(img) : null };
+  if (await saveItem(it)) { toast(`Nr. ${it.nr} angelegt: ${it.name}`); e.target.textContent = 'Angelegt'; } else e.target.disabled = false;
+});
+$('#loGo').onclick = async () => {
+  if (loBusy) return;
+  const preis = num($('#loPreis').value), extra = $('#loText').value.trim();
+  if (!loImgs.length) { $('#loNote').textContent = 'Mach zuerst mindestens ein Foto vom Artikel.'; return; }
+  const sample = await samplerP;
+  if (!sample) { $('#loNote').textContent = 'Die Prüfung ist in dieser Ansicht nicht verfügbar.'; return; }
+  const prompt = LO_PROMPT + `\n\nPreis, den er zahlen würde: ${preis != null ? preis.toFixed(2).replace('.', ',') + ' €' : 'noch unbekannt (dann nur schätzen, empfehlung nach max_einkauf)'}` + (extra ? `\nNotiz von ihm: ${extra.slice(0, 1000)}` : '') + `\n\n${loContext()}\n\nEs sind ${loImgs.length} Fotos dabei.`;
+  loBusy = true; loCtl = new AbortController(); $('#loGo').disabled = true; $('#loStop').hidden = false; $('#loNote').textContent = ''; loLast = null;
+  $('#loRes').innerHTML = '<p class="note">Die KI schaut sich den Artikel an … (ca. 10–30 s)</p>';
+  try {
+    const r = await sample.json(prompt, { images: loImgs.map((x) => x.file), signal: loCtl.signal, cache: false });
+    loLast = { r, preis, img: loImgs[0] && loImgs[0].file }; drawLo(r, preis);
+  } catch (e) {
+    const c = e && e.code; $('#loRes').innerHTML = '';
+    $('#loNote').textContent = c === 'cancelled' ? 'Gestoppt.' : DESC_ERR[c] || 'Die Prüfung hat nicht geklappt. Bitte nochmal versuchen.';
+  } finally { loBusy = false; $('#loGo').disabled = false; $('#loStop').hidden = true; }
 };
 
 /* ---------- Abgleich (Gmail + Profil, nur lesen) ---------- */
