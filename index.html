@@ -1319,18 +1319,20 @@ function onWorker(e) {
     clearInterval(p.tick);
     if (d.type === 'done') { const oldU = p.orig ? p.beton && p.beton.url : p.outUrl; if (oldU && oldU !== p.inUrl) URL.revokeObjectURL(oldU); p.beton = null; p.out = d.blob; p.outUrl = URL.createObjectURL(d.blob); p.state = 'done'; p.ms = d.ms; p.kept = !!d.kept; p.orig = false; }
     else { p.state = 'error'; p.err = d.message; }
+    if (p.zettel) zettelDone(p);
     drawCard(p); next(); checkBatch(p.batch);
     const b = batches.find((x) => x.id === p.batch);
     if (d.type === 'done' && b && b.thumbPid === p.id && b.itemId) { b.thumbPid = null; const it = items.find((x) => x.id === b.itemId); if (it) makeThumb(p.out).then((t) => { if (t) saveItem({ ...it, thumb: t }); }); }
   }
 }
 // Post-it: wird nicht freigestellt und nicht heruntergeladen
-function zettelDone(p) { clearInterval(p.tick); p.state = 'done'; p.out = p.file; p.outUrl = p.inUrl; p.kept = false; p.orig = false; drawCard(p); }
+function zettelDone(p) { clearInterval(p.tick); if (p.outUrl && p.outUrl !== p.inUrl) URL.revokeObjectURL(p.outUrl); p.fix = null; p.state = 'done'; p.out = p.file; p.outUrl = null; p.kept = false; p.orig = false; drawCard(p); }
 let busy = false;
 function next() {
   busy = false;
   for (const z of photos.filter((x) => x.state === 'wait' && x.zettel)) zettelDone(z);
-  const p = photos.find((x) => x.state === 'wait'); if (!p) { updTools(); return; }
+  // Mögliche Post-its (viel Gelb) zuletzt: bis dahin hat die KI sie meist schon erkannt und sie werden gar nicht bearbeitet
+  const p = photos.find((x) => x.state === 'wait' && !x.maybeZ) || photos.find((x) => x.state === 'wait'); if (!p) { updTools(); return; }
   busy = true; p.state = 'run'; p.t0 = Date.now(); drawCard(p);
   p.tick = setInterval(() => drawCard(p), 1000);
   worker.postMessage({ type: 'run', id: p.id, blob: p.file, opts: p.opts });
@@ -1352,13 +1354,22 @@ async function addFiles(list) {
   for (const f of files) {
     const p = { id: 'p' + (++seq), batch: b.id, file: f, name: f.name, inUrl: URL.createObjectURL(f), state: 'staged', opts: null };
     photos.push(p); $('#gal').insertAdjacentHTML('beforeend', `<div class="card" id="${p.id}"></div>`); drawCard(p);
+    gelbAnteil(f).then((v) => { p.maybeZ = v > 0.06; });
   }
   updTools(); toast('Fotos sind drin. Stell alles ein und tipp auf „Generieren“.'); $('#genBtn').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+// Anteil gelber Fläche (Post-it) auf einem kleinen Vorschaubild
+async function gelbAnteil(f) {
+  try { const bm = await createImageBitmap(f), sc = 64 / Math.max(bm.width, bm.height), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bm.width * sc)); c.height = Math.max(1, Math.round(bm.height * sc));
+    const x = c.getContext('2d'); x.drawImage(bm, 0, 0, c.width, c.height); bm.close && bm.close(); const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0;
+    for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2]; if (r > 170 && g > 160 && r - b > 45 && g - b > 35 && Math.abs(r - g) < 45) n++; }
+    return n / (d.length / 4); } catch (e) { return 0; }
 }
 function drawCard(p) {
   const el = document.getElementById(p.id); if (!el) return;
   const st = p.state === 'staged' ? 'Bereit' : p.state === 'wait' ? 'Wartet' : p.state === 'run' ? `Wird bearbeitet · ${Math.round((Date.now() - p.t0) / 1000)} s` : p.state === 'error' ? 'Fehler' : '';
   el.className = 'card' + (p.state === 'done' ? ' done' : '') + (p.fix ? ' fixing' + (p.fix.view === 'res' ? ' vres' : '') : '');
+  if (p.zettel && p.state === 'done') { el.className = 'card done zcard'; el.innerHTML = `<div class="im"><img src="${p.inUrl}" alt="Post-it"><span class="zt">Post-it · nur zur Info, wird nicht bearbeitet und nicht geladen</span></div><div class="ft"><span class="nm">${esc(p.name)}</span></div>`; return; }
   el.innerHTML = `<div class="im" style="--cut:${p.cut ?? 50}%"><img src="${p.inUrl}" alt="">${p.outUrl ? `<img class="after" src="${p.outUrl}" alt="">` : ''}<div class="line"></div><span class="tag" style="left:10px">Vorher</span><span class="tag" style="right:10px">Nachher</span><button class="knob" data-knob="${p.id}" aria-label="Vorher/Nachher verschieben" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p.cut ?? 50)}">‹›</button>${st ? `<span class="st">${esc(st)}</span>` : ''}${p.fix ? `<canvas class="pc"></canvas><span class="fixhint">${p.fix.mode === 'del' ? 'Mal rot über das, was weg soll (z. B. Boden, der mit ausgeschnitten wurde).' : 'Mal blau über die Stellen vom Artikel, die fehlen. Grob reicht.'}</span>` : ''}${p.zettel ? '<span class="zt">Post-it erkannt · wird nicht bearbeitet und nicht geladen</span>' : p.kept ? '<span class="zt kp">Original behalten, weil der Artikel nicht sicher erkannt wurde</span>' : p.orig ? '<span class="zt kp">Original</span>' : ''}</div>
   ${p.fix ? `<div class="fixbar"><span class="seg"><button data-fixm="add" class="${p.fix.mode === 'add' ? 'on' : ''}">Dazu malen</button><button data-fixm="del" class="del ${p.fix.mode === 'del' ? 'on' : ''}">Weg malen</button></span><span class="seg"><button data-fixv="orig" class="${p.fix.view !== 'res' ? 'on' : ''}">Original</button><button data-fixv="res" class="${p.fix.view === 'res' ? 'on' : ''}">Ergebnis</button></span><label>Pinsel <input type="range" min="2" max="14" value="${p.fix.size}" data-fixs aria-label="Pinselgröße"></label></div>` : ''}
   <div class="ft"><span class="nm" title="${esc(p.err || p.name)}">${esc(p.state === 'error' ? p.err : p.name)}</span>
@@ -1621,7 +1632,7 @@ async function writeDesc(b, again) {
     const ek = pr(r.einkauf) ?? pr(fx.ek), vs = pr(r.versand) ?? (r.einkauf == null ? pr(fx.vs) : null);
     src.forEach((p) => { p.zettel = false; });
     if (Array.isArray(r.zettel)) r.zettel.forEach((k) => { const p = src[Number(k)]; if (p) p.zettel = true; });
-    src.forEach((p) => { if (p.zettel && p.state === 'wait') zettelDone(p); }); src.forEach(drawCard); updTools();
+    src.forEach((p) => { if (p.zettel && (p.state === 'wait' || p.state === 'done')) zettelDone(p); }); src.forEach(drawCard); updTools();
     // Direkt in die Artikelliste eintragen (beim Neuschreiben den Artikel aktualisieren)
     b.res = { titel, text, name, brand, ek, vs, src };
     if (b.add === false && !b.itemId) { b.ek = ek; b.vs = vs; }
