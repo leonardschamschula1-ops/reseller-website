@@ -1,6 +1,6 @@
 // Ersetzt die Claude-Laufzeit der App durch Firebase (Login + Datenbank) und den eigenen KI-Server.
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from 'firebase/auth';
 import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDocs } from 'firebase/firestore';
 
 const cfg = window.FIREBASE_CONFIG || {};
@@ -137,12 +137,16 @@ sample.limits = async () => ({ images: { maxCount: 10, maxInputBytes: 25e6, medi
 const GSCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 let gTok = null;
 try { const t = JSON.parse(sessionStorage.getItem('gmailTok') || 'null'); if (t && t.exp > Date.now()) gTok = t; } catch (e) {}
+// Eigene Firebase-Instanz nur für Gmail: so kann man ein anderes Google-Konto wählen als beim App-Login,
+// ohne dass sich die Anmeldung in der App ändert.
+let gAuth = null;
+const gmailAuth = () => gAuth || (gAuth = getAuth(initializeApp(cfg, 'gmail')));
 async function gmailToken(force) {
   if (gTok && gTok.exp > Date.now() && !force) return gTok.tok;
-  // prompt=consent: Google zeigt den Haken für Gmail jedes Mal wieder, auch wenn er beim letzten Mal fehlte
-  const pr = new GoogleAuthProvider(); pr.addScope(GSCOPE); pr.setCustomParameters({ login_hint: (current && current.email) || '', prompt: 'consent' });
+  // select_account: Kontoauswahl immer zeigen. consent: Haken für Gmail jedes Mal wieder abfragen.
+  const pr = new GoogleAuthProvider(); pr.addScope(GSCOPE); pr.setCustomParameters({ prompt: 'select_account consent' });
   let r;
-  try { r = await reauthenticateWithPopup(current, pr); }
+  try { const ga = gmailAuth(); r = await signInWithPopup(ga, pr); signOut(ga).catch(() => {}); }
   catch (e) { const c = e && e.code; console.warn('gmail login', c, e && e.message); throw Object.assign(new Error(c || 'gmail'), { code: c === 'auth/popup-blocked' ? 'popup_blocked' : c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request' ? 'cancelled' : c === 'auth/user-mismatch' ? 'user_mismatch' : 'gmail_login' }); }
   const cr = GoogleAuthProvider.credentialFromResult(r);
   if (!cr || !cr.accessToken) throw Object.assign(new Error('gmail'), { code: 'not_granted' });
@@ -151,7 +155,7 @@ async function gmailToken(force) {
     const ti = await (await fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(cr.accessToken))).json();
     if (ti && typeof ti.scope === 'string' && !ti.scope.split(' ').includes(GSCOPE)) throw Object.assign(new Error('gmail'), { code: 'not_granted' });
   } catch (e) { if (e && e.code === 'not_granted') throw e; }
-  gTok = { tok: cr.accessToken, exp: Date.now() + 50 * 60e3 }; sessionStorage.setItem('gmailTok', JSON.stringify(gTok));
+  gTok = { tok: cr.accessToken, exp: Date.now() + 50 * 60e3, email: (r.user && r.user.email) || '' }; sessionStorage.setItem('gmailTok', JSON.stringify(gTok));
   return gTok.tok;
 }
 async function gmailGet(path) {
@@ -182,7 +186,19 @@ const mcpApi = {
     if (server !== 'Gmail') throw Object.assign(new Error('server'), { code: 'tool_error' });
     if (tool === 'search_threads') {
       const j = await gmailGet('threads?maxResults=' + Math.min(100, args.pageSize || 50) + '&q=' + encodeURIComponent(args.query || ''));
-      return { payload: { threads: (j.threads || []).map((t) => ({ id: t.id })) } };
+      const threads = (j.threads || []).map((t) => ({ id: t.id }));
+      // Kurzansicht: Datum und Empfänger der neuesten Mail (für „Welches Postfach, letzte Vinted-Mail“)
+      if (args.view === 'THREAD_VIEW_SUMMARY') {
+        for (const t of threads.slice(0, 5)) {
+          try {
+            const d = await gmailGet('threads/' + encodeURIComponent(t.id) + '?format=metadata&metadataHeaders=To');
+            const ms = (d.messages || []).slice().reverse();
+            t.messages = ms.map((m) => { const to = ((m.payload && m.payload.headers) || []).find((h) => /^to$/i.test(h.name)); const adr = to && (to.value.match(/[^<\s,]+@[^>\s,]+/) || [])[0];
+              return { id: m.id, date: new Date(+m.internalDate).toISOString(), toRecipients: [adr || (gTok && gTok.email) || ''] }; });
+          } catch (e) {}
+        }
+      }
+      return { payload: { threads } };
     }
     if (tool === 'get_thread') {
       const j = await gmailGet('threads/' + encodeURIComponent(args.threadId) + '?format=full');
@@ -196,6 +212,7 @@ const mcpApi = {
 const accountApi = {
   me: async () => { const u = await userP; return { id: u.uid, name: u.displayName || '', email: u.email || '' }; },
   gmailConnect: async () => { await userP; await gmailToken(true); },
+  gmailEmail: () => (gTok && gTok.email) || '',
   gmailDisconnect: async () => {
     const t = gTok && gTok.tok; gTok = null; sessionStorage.removeItem('gmailTok');
     if (t) { try { await fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(t), { method: 'POST' }); } catch (e) {} }
