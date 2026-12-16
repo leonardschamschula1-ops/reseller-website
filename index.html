@@ -703,6 +703,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <p class="note">Sichere deine Artikel als Datei oder hol sie aus einer Datei zurück (z. B. beim Umzug auf ein neues Konto).</p>
         <div class="acts"><button class="btn small" type="button" data-act="exp">Exportieren</button><button class="btn small ghost" type="button" data-act="imp">Importieren</button></div>
       </div>
+      <div class="accc">
+        <div class="acct"><b>Account zurücksetzen</b></div>
+        <p class="note">Löscht alle deine Artikel mit Vorschaubildern, den KI-Chat, dein Wissen und die Account-Analyse. Danach startest du mit einem leeren Dashboard. Gmail bleibt verbunden.</p>
+        <div class="acts"><button class="btn small danger" type="button" id="resetBtn">Alles löschen …</button></div>
+      </div>
     </div>
   </div>
 </section>
@@ -839,6 +844,14 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div class="hint" id="sellHint"></div>
   <div class="acts"><button type="button" class="btn" id="sellCancel">Abbrechen</button><span class="sp"></span><button type="button" class="btn" id="sellLater">Verkauft, Preis später</button><button type="submit" class="btn pri">Als verkauft speichern</button></div>
 </form></dialog>
+
+<dialog id="resetDlg"><div class="dlg">
+  <h3>Account wirklich zurücksetzen?</h3>
+  <p class="note" id="resetBody"></p>
+  <p class="note">Das kann nicht rückgängig gemacht werden. Tipp zur Sicherheit vorher auf „Exportieren“.</p>
+  <div class="f" style="grid-template-columns:minmax(0,1fr)"><label>Zum Bestätigen „LÖSCHEN“ eintippen<input id="resetIn" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="LÖSCHEN"></label></div>
+  <div class="acts"><button type="button" class="btn" id="resetCancel">Abbrechen</button><button type="button" class="btn pri" id="resetGo" style="background:var(--red);border-color:var(--red)" disabled>Endgültig löschen</button></div>
+</div></dialog>
 
 <dialog id="impDlg"><div class="dlg">
   <h3>Artikel importieren</h3>
@@ -1273,6 +1286,35 @@ function mapRows(rows) {
   return out;
 }
 $('#impCancel').onclick = () => $('#impDlg').close();
+
+/* ---------- Account zurücksetzen ---------- */
+const RESET_WORT = 'LÖSCHEN';
+$('#resetBtn').onclick = () => {
+  if (!col) { toast('Melde dich zuerst an.'); return; }
+  const n = items.length, v = items.filter((i) => i.status === 'Verkauft').length;
+  $('#resetBody').textContent = n ? `${n} Artikel (${v} davon verkauft) und alle Zahlen im Dashboard werden gelöscht.` : 'Du hast keine Artikel. KI-Chat, Wissen und Analyse werden gelöscht.';
+  $('#resetIn').value = ''; $('#resetGo').disabled = true; $('#resetGo').textContent = 'Endgültig löschen';
+  $('#resetDlg').showModal(); $('#resetIn').focus();
+};
+$('#resetIn').addEventListener('input', () => { $('#resetGo').disabled = $('#resetIn').value.trim().toUpperCase() !== RESET_WORT; });
+$('#resetCancel').onclick = () => $('#resetDlg').close();
+$('#resetGo').onclick = async () => {
+  if (!col || $('#resetIn').value.trim().toUpperCase() !== RESET_WORT) return;
+  $('#resetGo').disabled = true; $('#resetCancel').disabled = true; $('#resetGo').textContent = 'Wird gelöscht …';
+  // Artikel und KI-Daten löschen. _konto (Gmail) und _abgleich (schon gesehene Mails) bleiben,
+  // damit alte Verkäufe nicht wieder als Vorschlag auftauchen. _info bleibt, sonst würde die alte Liste neu übernommen.
+  const ids = items.map((i) => i.id).concat(['_wissen', '_chat', '_analyse']);
+  let fehler = 0;
+  for (const id of ids) { try { await col.doc(id).delete(); } catch (e) { fehler++; } }
+  try { await col.doc('_info').set({ v: 1, seit: today() }); infoSeit = today(); } catch (e) {}
+  if (konto.seit) await saveKonto({ seit: today() });
+  if (!coBusy) { chat = []; coLoaded = true; drawChat(); }
+  wissen = []; drawWissen();
+  $('#anRes').innerHTML = '<p class="note">Hier erscheint die Analyse. Preise bewertet die KI nicht, die legst du selbst fest.</p>'; $('#anWhen').textContent = '';
+  $('#resetCancel').disabled = false; $('#resetDlg').close();
+  if (fehler) toast(`${fehler} Einträge konnten nicht gelöscht werden. Versuch es nochmal.`);
+  else { items = []; render(); toast('Account zurückgesetzt. Dein Dashboard ist jetzt leer.'); }
+};
 $('#impGo').onclick = async () => {
   $('#impDlg').close(); let ok = 0;
   for (const it of pending) { if (await saveItem(it)) ok++; }
