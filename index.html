@@ -1975,7 +1975,7 @@ $('#loGo').onclick = async () => {
 
 /* ---------- Abgleich (Gmail + Profil, nur lesen) ---------- */
 let abState = { seen: [] }, vor = [], pfImgs = [];
-const norm = (t) => String(t || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim();
+const norm = (t) => String(t || '').toLowerCase().replace(/['’`´]/g, '').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim();
 const STOP = new Set(['gr', 'groesse', 'size', 'und', 'mit', 'der', 'die', 'das', 'in', 'vintage', 'neu', 'top']);
 const toks = (t) => new Set(norm(t).split(' ').filter((w) => w.length > 1 && !STOP.has(w)));
 function matchScore(it, title) {
@@ -1984,10 +1984,26 @@ function matchScore(it, title) {
   let n = 0; for (const w of a) if (b.has(w)) n++;
   return n / Math.min(a.size, b.size);
 }
+// Marke muss im Titel vorkommen, sonst passt der Artikel nicht (z. B. Verkäufe für Freunde)
+function brandOk(it, title) {
+  const b = toks(it.brand || ''); if (!b.size) return true;
+  const t = toks(title); for (const w of b) if (t.has(w)) return true;
+  return false;
+}
 function bestItem(title, pool) {
   let best = null, sc = 0;
-  for (const it of pool) { const x = matchScore(it, title); if (x > sc) { sc = x; best = it; } }
+  for (const it of pool) { if (!brandOk(it, title)) continue; const x = matchScore(it, title); if (x > sc) { sc = x; best = it; } }
   return sc >= 0.5 ? best : null;
+}
+// KI ordnet Verkaufsmails den offenen Artikeln zu. Nur sichere Treffer, sonst null.
+async function kiMatch(found, pool) {
+  const sample = await samplerP; if (!sample || !found.length || !pool.length) return null;
+  const arts = pool.map((i) => ({ nr: i.nr, marke: i.brand || '', name: i.name, eingekauft: i.buyDate || '', beschreibung: String(i.desc || '').split('\n')[0].slice(0, 120) }));
+  const mails = found.map((f, k) => ({ k, titel: f.title, preis: f.price }));
+  const prompt = `Ein Reseller hat diese Artikel noch nicht verkauft:\n${JSON.stringify(arts)}\n\nDiese Vinted-Verkaufsmails kamen rein (manche gehören zu Artikeln, die er für Freunde verkauft und die NICHT in seiner Liste stehen):\n${JSON.stringify(mails)}\n\nOrdne jede Mail höchstens einem Artikel zu, jeden Artikel höchstens einer Mail. Nur wenn Marke UND Art des Kleidungsstücks passen und nichts widerspricht (Farbe, Größe, Modell). Im Zweifel null.\nAntwort: {"zuordnung":[{"k":0,"nr":12}, {"k":1,"nr":null}]}`;
+  try { const r = await sample.json(prompt); const z = Array.isArray(r && r.zuordnung) ? r.zuordnung : null; if (!z) return null;
+    return found.map((f, k) => { const e = z.find((x) => +x.k === k); const it = e && e.nr != null ? pool.find((i) => +i.nr === +e.nr) : null; return it && brandOk(it, f.title) ? it : null; });
+  } catch (e) { return null; }
 }
 const openItems = () => items.filter((i) => i.sell == null);
 async function saveAb() { if (col) { try { await col.doc('_abgleich').set({ seen: abState.seen.slice(-500), done: (abState.done || []).slice(-500), gmailBis: today() }); } catch (e) {} } }
@@ -2037,12 +2053,15 @@ $('#gmGo').onclick = async () => {
       }
     }
     const pool = opn.slice(); const props = [];
-    for (const f of found) {
-      // Nur Verkäufe zeigen, die zu einem Artikel auf Lager oder online passen
-      const it = bestItem(f.title, pool); if (!it) continue; pool.splice(pool.indexOf(it), 1);
+    if (found.length) note.textContent = 'Ordne Verkäufe deinen Artikeln zu …';
+    const ki = await kiMatch(found, pool);
+    for (let k = 0; k < found.length; k++) {
+      const f = found[k];
+      // Nur Verkäufe zeigen, die zu einem deiner Artikel passen, die noch nicht verkauft sind
+      const it = ki ? ki[k] : bestItem(f.title, pool); if (!it || !pool.includes(it)) continue; pool.splice(pool.indexOf(it), 1);
       props.push({ kind: 'sold', title: f.title, date: f.date, price: f.price, mailId: f.mailId, itemId: it.id, on: true });
     }
-    let none = found.length ? `${found.length} Verkaufsmail${found.length === 1 ? '' : 's'} aus den letzten 2 Tagen, aber keine passt zu einem Artikel auf Lager.` : 'Keine Verkaufsmails aus den letzten 2 Tagen.';
+    let none = found.length ? `${found.length} Verkaufsmail${found.length === 1 ? '' : 's'} aus den letzten 2 Tagen, aber keine passt zu einem deiner Artikel, die noch nicht verkauft sind.` : 'Keine Verkaufsmails aus den letzten 2 Tagen.';
     if (!found.length) { try { none += ' ' + gmInfoText(await gmLast(mcp)); } catch (e2) {} }
     note.textContent = props.length ? `${props.length} Artikel auf Lager wurde${props.length === 1 ? '' : 'n'} verkauft.` : none;
     showVor(props, 'Aus Gmail. Prüf die Zuordnung und tipp dann auf „Ausgewählte übernehmen“. Der Betrag ist das, was Vinted dir für den Artikel gutgeschrieben hat.');
