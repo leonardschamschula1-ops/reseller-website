@@ -654,7 +654,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div class="box">
         <h3>Verkäufe aus Gmail</h3>
         <p class="note">Liest die Vinted-Mails „Deine Transaktion wurde abgeschlossen“. Daraus kommen Titel, Datum und der Betrag, den du für den Artikel bekommen hast. Die App liest nur, sie schreibt und löscht keine Mails.</p>
-        <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="gmGo" type="button">Gmail prüfen</button></div>
+        <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="gmGo" type="button">Gmail prüfen</button><button class="btn ghost" id="gmSwitch" type="button" hidden>Anderes Gmail-Konto</button></div>
+        <p class="note" id="gmWho"></p>
         <p class="note" id="gmNote"></p>
       </div>
       <div class="box">
@@ -1010,7 +1011,7 @@ async function drawAccount() {
   const on = !!konto.gmail;
   $('#gmPill').textContent = on ? 'Verbunden' : 'Nicht verbunden'; $('#gmPill').classList.toggle('on', on);
   $('#gmOff').hidden = !on;
-  $('#gmCon').textContent = on ? 'Neu verbinden' : 'Gmail verbinden';
+  $('#gmCon').textContent = on ? 'Anderes Konto wählen' : 'Gmail verbinden';
   if (on && konto.gmailAdresse) $('#gmTxt').textContent = 'Verbunden mit ' + konto.gmailAdresse + '. Die App liest nur Vinted-Mails, sie schreibt und löscht nichts.';
   else if (!acc) $('#gmTxt').textContent = 'Tipp auf „Gmail verbinden“ und erlaube der App den Zugriff. Ist Gmail in deinem Konto noch nicht verbunden, zeigt dir die App, wie das geht. Die App liest nur, sie schreibt und löscht nichts.';
 }
@@ -2000,6 +2001,20 @@ function parseSale(body) {
   const pr = b.match(/Für Artikel erhalten:[\s|]*([\d.]+,\d{2})\s*€/);
   return { title: t[1].trim(), date: d ? `${d[3]}-${d[2]}-${d[1]}` : today(), price: pr ? num(pr[1]) : null };
 }
+// Anderes Gmail-Postfach wählen als das, mit dem man in der App angemeldet ist
+async function drawGmWho() {
+  const acc = await accP; const adr = (acc && acc.gmailEmail && acc.gmailEmail()) || konto.gmailAdresse || '';
+  $('#gmSwitch').hidden = !(acc && acc.gmailConnect);
+  $('#gmWho').textContent = adr ? `Postfach: ${adr}` : '';
+}
+drawGmWho();
+$('#gmSwitch').onclick = async () => {
+  const acc = await accP; if (!acc || !acc.gmailConnect) return;
+  try { await acc.gmailConnect(); } catch (e) { $('#gmNote').textContent = MCP_ERR[e && e.code] || 'Verbinden hat nicht geklappt.'; return; }
+  const adr = acc.gmailEmail ? acc.gmailEmail() : '';
+  if (adr) await saveKonto({ gmail: true, gmailSeit: konto.gmailSeit || today(), gmailAdresse: adr });
+  drawGmWho(); $('#gmGo').click();
+};
 $('#gmGo').onclick = async () => {
   const note = $('#gmNote'), btn = $('#gmGo');
   const mcp = window.claude ? await claude.use('mcp').catch(() => null) : null;
@@ -2032,7 +2047,7 @@ $('#gmGo').onclick = async () => {
     showVor(props, 'Aus Gmail. Prüf die Zuordnung und tipp dann auf „Ausgewählte übernehmen“. Der Betrag ist das, was Vinted dir für den Artikel gutgeschrieben hat.');
   } catch (e) {
     note.textContent = MCP_ERR[e && e.code] || (e && e.code === 'tool_error' ? 'Gmail hat einen Fehler gemeldet: ' + (e.message || '') : 'Gmail konnte nicht gelesen werden. Versuch es nochmal.');
-  } finally { btn.disabled = false; }
+  } finally { btn.disabled = false; drawGmWho(); }
 };
 
 // Profil: Text oder Screenshots -> KI listet die Inserate
