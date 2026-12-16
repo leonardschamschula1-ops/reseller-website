@@ -1990,7 +1990,7 @@ function bestItem(title, pool) {
   return sc >= 0.5 ? best : null;
 }
 const openItems = () => items.filter((i) => i.sell == null);
-async function saveAb() { if (col) { try { await col.doc('_abgleich').set({ seen: abState.seen.slice(-500), gmailBis: today() }); } catch (e) {} } }
+async function saveAb() { if (col) { try { await col.doc('_abgleich').set({ seen: abState.seen.slice(-500), done: (abState.done || []).slice(-500), gmailBis: today() }); } catch (e) {} } }
 
 const MCP_ERR = { gmail_api_off: 'Die Gmail-Schnittstelle ist im Google-Cloud-Projekt der Website noch ausgeschaltet. Der Betreiber muss dort die Gmail API aktivieren.', gmail_login: 'Die Anmeldung bei Google hat nicht geklappt. Lade die Seite neu und tipp nochmal.', popup_blocked: 'Das Google-Fenster wurde blockiert. Erlaube Pop-ups für diese Seite und tipp nochmal.', cancelled: 'Gmail-Verbindung abgebrochen.', not_granted: 'Ohne Erlaubnis für Gmail geht das nicht. Tipp nochmal und setz den Haken bei „E-Mails lesen“.', user_mismatch: 'Bitte wähl im Google-Fenster dasselbe Konto, mit dem du angemeldet bist.', needs_reauth: 'Gmail muss neu verbunden werden: Einstellungen → Connectors.', server_not_connected: 'Gmail ist nicht verbunden. Verbinde es unter Einstellungen → Connectors.', selection_required: 'Du hast mehrere Gmail-Verbindungen. Bitte wähl eine aus.', not_in_manifest: 'Du hast Gmail für diese App nicht erlaubt.', blocked_by_policy: 'Gmail ist hier nicht verfügbar.', approval_required: 'Die App braucht deine Erlaubnis für Gmail. Tipp nochmal auf „Gmail prüfen“ und erlaube es.', server_unavailable: 'Gmail antwortet gerade nicht. Versuch es gleich nochmal.', held_export: 'Gmail ist in dieser Ansicht nicht verfügbar.' };
 function parseSale(body) {
@@ -2023,7 +2023,7 @@ $('#gmGo').onclick = async () => {
   try {
     const opn = openItems();
     // Nur die Verkaufsmails der letzten 2 Tage lesen
-    const q = 'from:no-reply@vinted.de subject:(Transaktion abgeschlossen) newer_than:2d';
+    const q = 'from:vinted subject:(Transaktion abgeschlossen) newer_than:2d';
     const res = await mcp.callTool('Gmail', 'search_threads', { query: q, pageSize: 50, view: 'THREAD_VIEW_IDS_ONLY' });
     const threads = ((res.payload && res.payload.threads) || []).map((t) => t.id);
     const found = [];
@@ -2031,7 +2031,7 @@ $('#gmGo').onclick = async () => {
       note.textContent = `Lese Mail ${k + 1} von ${threads.length} …`;
       const th = (await mcp.callTool('Gmail', 'get_thread', { threadId: threads[k], messageFormat: 'PLAIN_TEXT' })).payload || {};
       for (const m of th.messages || []) {
-        if (abState.seen.includes(m.id)) continue;
+        if ((abState.done || []).includes(m.id)) continue;
         const sale = parseSale(m.plaintextBody || m.snippet);
         if (sale) found.push({ ...sale, mailId: m.id });
       }
@@ -2108,12 +2108,14 @@ $('#vorTb').addEventListener('change', (e) => {
   const c = e.target.closest('[data-k]'); if (c) vor[+c.dataset.k].on = c.checked;
   const s = e.target.closest('[data-s]'); if (s) { const v = vor[+s.dataset.s]; v.itemId = s.value; v.on = !!s.value; $(`[data-k="${s.dataset.s}"]`).checked = v.on; }
 });
-$('#vorNo').onclick = () => { for (const v of vor) if (v.mailId && !abState.seen.includes(v.mailId)) abState.seen.push(v.mailId); saveAb(); showVor([], ''); };
+const markDone = (id) => { abState.done = abState.done || []; if (id && !abState.done.includes(id)) abState.done.push(id); };
+$('#vorNo').onclick = () => { for (const v of vor) if (v.mailId) { if (!abState.seen.includes(v.mailId)) abState.seen.push(v.mailId); markDone(v.mailId); } saveAb(); showVor([], ''); };
 $('#vorGo').onclick = async () => {
   let n = 0;
   for (const v of vor) {
     if (v.mailId && !abState.seen.includes(v.mailId)) abState.seen.push(v.mailId);
     if (!v.on || !v.itemId) continue;
+    markDone(v.mailId);
     const old = items.find((x) => x.id === v.itemId); if (!old) continue;
     const it = { ...old };
     if (v.kind === 'sold') { it.status = 'Verkauft'; it.sellDate = v.date; it.sell = v.price; }
