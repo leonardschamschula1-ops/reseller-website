@@ -139,12 +139,18 @@ let gTok = null;
 try { const t = JSON.parse(sessionStorage.getItem('gmailTok') || 'null'); if (t && t.exp > Date.now()) gTok = t; } catch (e) {}
 async function gmailToken(force) {
   if (gTok && gTok.exp > Date.now() && !force) return gTok.tok;
-  const pr = new GoogleAuthProvider(); pr.addScope(GSCOPE); pr.setCustomParameters({ login_hint: (current && current.email) || '' });
+  // prompt=consent: Google zeigt den Haken für Gmail jedes Mal wieder, auch wenn er beim letzten Mal fehlte
+  const pr = new GoogleAuthProvider(); pr.addScope(GSCOPE); pr.setCustomParameters({ login_hint: (current && current.email) || '', prompt: 'consent' });
   let r;
   try { r = await reauthenticateWithPopup(current, pr); }
-  catch (e) { const c = e && e.code; throw Object.assign(new Error(c || 'gmail'), { code: c === 'auth/popup-blocked' ? 'popup_blocked' : c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request' ? 'cancelled' : c === 'auth/user-mismatch' ? 'user_mismatch' : 'not_granted' }); }
+  catch (e) { const c = e && e.code; console.warn('gmail login', c, e && e.message); throw Object.assign(new Error(c || 'gmail'), { code: c === 'auth/popup-blocked' ? 'popup_blocked' : c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request' ? 'cancelled' : c === 'auth/user-mismatch' ? 'user_mismatch' : 'gmail_login' }); }
   const cr = GoogleAuthProvider.credentialFromResult(r);
   if (!cr || !cr.accessToken) throw Object.assign(new Error('gmail'), { code: 'not_granted' });
+  // Prüfen, ob der Haken für Gmail wirklich gesetzt wurde, bevor der Schlüssel gemerkt wird
+  try {
+    const ti = await (await fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(cr.accessToken))).json();
+    if (ti && typeof ti.scope === 'string' && !ti.scope.split(' ').includes(GSCOPE)) throw Object.assign(new Error('gmail'), { code: 'not_granted' });
+  } catch (e) { if (e && e.code === 'not_granted') throw e; }
   gTok = { tok: cr.accessToken, exp: Date.now() + 50 * 60e3 }; sessionStorage.setItem('gmailTok', JSON.stringify(gTok));
   return gTok.tok;
 }
@@ -152,7 +158,13 @@ async function gmailGet(path) {
   for (let k = 0; k < 2; k++) {
     const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/' + path, { headers: { authorization: 'Bearer ' + await gmailToken(k > 0) } });
     if (r.status === 401 && k === 0) { gTok = null; continue; }
-    if (r.status === 403) throw Object.assign(new Error('gmail'), { code: 'not_granted' });
+    if (r.status === 403) {
+      let why = ''; try { why = JSON.stringify(await r.json()); } catch (e) {}
+      if (/SERVICE_DISABLED|accessNotConfigured|has not been used|is disabled/i.test(why)) throw Object.assign(new Error('gmail'), { code: 'gmail_api_off' });
+      // Schlüssel ohne Gmail-Erlaubnis vergessen, damit beim nächsten Tippen wieder das Google-Fenster kommt
+      gTok = null; sessionStorage.removeItem('gmailTok');
+      throw Object.assign(new Error('gmail'), { code: 'not_granted' });
+    }
     if (!r.ok) throw Object.assign(new Error('Gmail ' + r.status), { code: 'tool_error' });
     return r.json();
   }
