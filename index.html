@@ -155,6 +155,48 @@ td .lk:hover{text-decoration:underline}
 .plan .btn{width:100%}
 .snipe{max-width:560px;margin:60px auto;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:36px 28px}
 .snipe h2{font:700 28px "Space Grotesk",sans-serif;margin:12px 0 8px}
+.sn{padding-top:24px;padding-bottom:40px}
+.sn-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.sn-head h2{margin:0;font-size:28px}
+.sn-st{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:var(--soft)}
+.sn-st i{width:9px;height:9px;border-radius:50%;background:#64748b}
+.sn-st.on i{background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.18)}.sn-st.off i{background:#f59e0b}.sn-st.dead i{background:var(--red)}
+.sn-head .sp{flex:1}
+.sn-box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 22px}
+.sn-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;align-items:start}
+.sn-grid h3{margin:0 0 12px;font-size:18px;display:flex;align-items:center;gap:10px}
+.sn-grid h3 .note{font-family:Inter,sans-serif;font-weight:500}
+.sn-funde{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.sn-f{display:flex;flex-direction:column;background:var(--soft);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.sn-f.neu{border-color:#34507f}
+.sn-f .im{aspect-ratio:3/4;background:#0b0f18 center/cover no-repeat;position:relative}
+.sn-f .im b{position:absolute;left:8px;top:8px;background:var(--blue);color:#fff;font-size:11px;border-radius:999px;padding:2px 8px}
+.sn-f .bd{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.sn-f .t{font-weight:600;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sn-f .m{font-size:12px;color:var(--mute)}
+.sn-f .pr{font:700 18px "Space Grotesk",sans-serif}.sn-f .pr small{font:500 12px Inter,sans-serif;color:var(--mute)}
+.sn-f .ac{display:flex;gap:6px;margin-top:auto;padding-top:8px}
+.sn-f .ac .btn{flex:1;text-decoration:none;min-height:34px;padding:0 10px;font-size:13px}
+.sn-s{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.sn-s:first-child{border-top:0}
+.sn-s .nm{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sn-s.aus .nm{color:var(--mute);text-decoration:line-through}
+.sn-s .pz{grid-column:1/-1;display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
+.sn-s .pz input{width:74px;min-height:32px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 8px;font-size:14px}
+.sn-tg{position:relative;width:42px;height:24px;border-radius:999px;border:0;background:#2a3348;flex:none}
+.sn-tg::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.sn-tg[aria-checked=true]{background:var(--blue)}.sn-tg[aria-checked=true]::after{transform:translateX(18px)}
+.sn-tg.wait{opacity:.5}
+.sn-add{display:flex;flex-direction:column;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.sn-add input{min-height:40px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px;font-size:14px}
+.sn-steps{margin:10px 0 0;padding-left:20px;display:grid;gap:10px;font-size:15px}
+.sn-steps code,.sn-box code{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:13px}
+.sn-warn{border-color:#5b4521;background:linear-gradient(180deg,rgba(245,158,11,.08),var(--card))}
+.sn-log{font-size:13px;display:grid;gap:4px;margin-top:10px}
+.sn-log .no{color:var(--red)}
+.sn-filter{display:flex;gap:8px;align-items:center;margin-left:auto}
+.sn-filter select{min-height:34px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px;font-size:13px}
+@media(max-width:900px){.sn-grid{grid-template-columns:minmax(0,1fr)}.sn-grid h3{flex-wrap:wrap}.sn-filter{margin-left:0;width:100%}.sn-filter select{flex:1}.sn-funde{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){.pgrid{grid-template-columns:minmax(0,1fr)}.plans .ph h2{font-size:28px}}
 #tbl td.mob{display:none}
 @media(max-width:600px){
@@ -409,7 +451,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <a href="#coach" data-nav="coach"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>KI-Coach</span></a>
     </details>
     <details open><summary><span class="sg">Bots <i class="pb eli">Elite</i></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-      <a href="#snipebot" data-nav="snipebot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span>Snipebot</span><em class="soon">Bald</em></a>
+      <a href="#snipebot" data-nav="snipebot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span>Snipebot</span><em class="soon" id="snNav" hidden></em></a>
     </details>
     <details open><summary>Konto<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
       <a href="#account" data-nav="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Account</span></a>
@@ -764,11 +806,62 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <!-- SNIPEBOT -->
 <section data-view="snipebot">
   <div class="wrap">
-    <div class="snipe">
+    <div class="snipe" id="snNone" hidden>
       <i class="pb eli">Elite</i>
       <h2>Snipebot</h2>
-      <p class="note">Kommt bald. Der Snipebot ist Teil des Elite-Plans.</p>
-      <div class="acts" style="justify-content:center"><a class="btn pri" href="#plaene">Pläne ansehen</a></div>
+      <p class="note">Der Snipebot funktioniert nur auf deiner Website, weil er dort mit der Brücke auf deinem Bot-PC redet.</p>
+    </div>
+    <div class="sn" id="snApp">
+      <div class="sn-head">
+        <h2>Snipebot</h2><i class="pb eli">Elite</i>
+        <span class="sn-st" id="snSt"><i></i><span>Lädt …</span></span>
+        <span class="note" id="snSeen"></span>
+        <span class="sp"></span>
+        <button class="btn small" id="snStart" hidden>▶ Starten</button>
+        <button class="btn small" id="snStop" hidden>■ Stoppen</button>
+      </div>
+      <div class="sn-box" id="snSetup" hidden>
+        <h3 style="margin:0 0 6px">PC mit dem Bot verbinden</h3>
+        <p class="note" style="margin:0">Dein Vinted-Bot läuft auf einem anderen PC. Dort startest du einmal die kleine „Brücke“. Sie liest Funde und Suchen beim Bot aus und schickt sie hierher. Am Bot selbst ändert sich nichts.</p>
+        <ol class="sn-steps">
+          <li>Auf dem Bot-PC: <a href="tools/snipebot-bruecke/bruecke.py" download>bruecke.py</a> und <a href="tools/snipebot-bruecke/start_bruecke.bat" download>start_bruecke.bat</a> herunterladen und zusammen in einen Ordner legen.</li>
+          <li>Hier auf <b>Schlüssel erstellen</b> tippen. Die Datei <code>bruecke.json</code> mit in denselben Ordner legen.</li>
+          <li>Damit Funde ankommen: in der <code>config.json</code> des Bots unter <code>"settings"</code> den Eintrag <code>"funde_in_app": true</code> setzen und den Bot neu starten.</li>
+          <li><code>start_bruecke.bat</code> doppelklicken und das Fenster offen lassen. Nach ein paar Sekunden steht hier oben „Läuft“.</li>
+        </ol>
+        <p class="note">Läuft der Bot auf einem anderen Gerät im selben WLAN (z. B. Raspberry Pi), trag in <code>bruecke.json</code> bei <code>"bot"</code> dessen Adresse ein, z. B. <code>http://192.168.0.50:5001</code>.</p>
+        <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="snPair">Schlüssel erstellen</button></div>
+      </div>
+      <div class="sn-grid" id="snMain" hidden>
+        <div class="sn-box">
+          <h3>Funde <span class="note" id="snFn"></span>
+            <span class="sn-filter"><select id="snFs" aria-label="Funde filtern"><option value="">Alle Suchen</option></select><label class="note"><input type="checkbox" id="snHid"> Ausgeblendete</label></span>
+          </h3>
+          <div id="snFundeHint"></div>
+          <div class="sn-funde" id="snFunde"></div>
+        </div>
+        <div style="display:grid;gap:18px">
+          <div class="sn-box">
+            <h3>Suchen <span class="note" id="snSn"></span></h3>
+            <div id="snSearches"></div>
+            <form class="sn-add" id="snAdd">
+              <b style="font-size:14px">Neue Suche per Vinted-Link</b>
+              <input type="url" id="snUrl" placeholder="https://www.vinted.de/catalog?search_text=…" required>
+              <input type="text" id="snName" placeholder="Name (optional)" maxlength="80">
+              <button class="btn small pri" type="submit">Suche hinzufügen</button>
+              <span class="note">Auf Vinted suchen, Filter setzen, dann den Link aus der Adresszeile hier einfügen.</span>
+            </form>
+          </div>
+          <div class="sn-box">
+            <h3>Letzte Befehle</h3>
+            <div class="sn-log" id="snLog"><span class="note">Noch nichts.</span></div>
+          </div>
+          <div class="sn-box sn-warn">
+            <p class="note" style="margin:0 0 10px">Der Bot liest Vinted automatisch aus. Das ist nach den Vinted-AGB nicht erlaubt. Er kauft nichts und schreibt niemandem, ein kleines Risiko für dein Konto bleibt trotzdem.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="snRekey">Neuen Schlüssel</button><button class="btn small danger" id="snUnpair">PC trennen</button></div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -915,6 +1008,7 @@ function route() {
   markNav();
   if (v === 'fotos') ensureWorker();
   if (v === 'account') setTimeout(drawAccount);
+  snView(v === 'snipebot');
 }
 addEventListener('hashchange', route);
 
@@ -2275,6 +2369,88 @@ const drop = $('#drop');
 ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop', (e) => addFiles([...e.dataTransfer.files]));
+
+/* ---------- Snipebot ---------- */
+const SN = { api: null, data: null, timer: 0, busy: new Set(), on: false, loaded: false };
+const snApiP = window.claude ? claude.use('sniper').catch(() => null) : Promise.resolve(null);
+const snAgo = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `vor ${s} s` : s < 3600 ? `vor ${Math.round(s / 60)} min` : s < 86400 ? `vor ${Math.round(s / 3600)} h` : `vor ${Math.round(s / 86400)} T`; };
+const SN_ERR = { login: 'Bitte neu anmelden.', not_allowed: 'Dein Konto ist für den Snipebot nicht freigeschaltet.', not_paired: 'Erst den PC verbinden.', bad_cmd: 'Das hat der Server nicht angenommen. Prüf die Eingabe.', queue_full: 'Zu viele offene Befehle. Läuft die Brücke?' };
+async function snView(on) {
+  SN.on = on; clearTimeout(SN.timer);
+  if (!on) return;
+  if (!SN.api) SN.api = await snApiP;
+  $('#snNone').hidden = !!SN.api; $('#snApp').hidden = !SN.api;
+  if (SN.api) snLoad();
+}
+async function snLoad() {
+  clearTimeout(SN.timer);
+  try { SN.data = await SN.api.call({ op: 'get' }); SN.loaded = true; snRender(); }
+  catch (e) { $('#snSt').className = 'sn-st dead'; $('#snSt span').textContent = SN_ERR[e.code] || 'Server nicht erreichbar'; }
+  if (SN.on && !document.hidden) SN.timer = setTimeout(snLoad, SN.busy.size || (SN.data && SN.data.pending && SN.data.pending.length) ? 3000 : 12000);
+}
+document.addEventListener('visibilitychange', () => { if (SN.on && !document.hidden) snLoad(); });
+function snRender() {
+  const d = SN.data || {}, st = d.state, now = d.now || Date.now();
+  const paired = !!d.paired, alive = !!(st && st.seen && now - st.seen < 60000);
+  const bot = alive && st.bot_online, run = bot && st.status && st.status.running;
+  $('#snSetup').hidden = paired && !!st; $('#snMain').hidden = !paired || !st;
+  if (paired && !st) { $('#snSetup').hidden = false; }
+  if (!$('#snPair').dataset.sure) $('#snPair').textContent = paired ? 'Neuen Schlüssel erstellen' : 'Schlüssel erstellen';
+  const S = $('#snSt');
+  S.className = 'sn-st ' + (!paired ? '' : run ? 'on' : bot ? 'off' : 'dead');
+  $('#snSt span').textContent = !paired ? 'Nicht verbunden' : !st ? 'Warte auf die Brücke …' : !alive ? 'Brücke offline' : !st.bot_online ? 'Bot nicht erreichbar' : run ? 'Läuft' : 'Gestoppt';
+  $('#snSeen').textContent = st && st.seen ? 'Zuletzt gemeldet ' + snAgo(now - st.seen) + (run && st.status.interval ? ` · sucht alle ${st.status.interval} min` : '') : '';
+  const pend = d.pending || [], hasP = (t) => pend.some((c) => c.type === t);
+  $('#snStart').hidden = !paired || !st || !!run; $('#snStop').hidden = !run;
+  $('#snStart').disabled = !alive || !st.bot_online || hasP('start'); $('#snStop').disabled = hasP('stop');
+  if (!st) return;
+  // Suchen
+  const se = st.searches || [];
+  $('#snSn').textContent = se.length ? `${se.filter((x) => x.enabled).length} von ${se.length} an` : '';
+  if (!$('#snSearches').contains(document.activeElement) || document.activeElement.matches('button')) $('#snSearches').innerHTML = se.length ? se.map((x) => { const w = pend.some((c) => c.name === x.name), on = !!x.enabled !== (pend.filter((c) => c.type === 'toggle' && c.name === x.name).length % 2 === 1); return `<div class="sn-s${on ? '' : ' aus'}" data-sn="${esc(x.name)}"><span class="nm" title="${esc(x.name)}">${esc(x.name)}</span><button class="sn-tg${w ? ' wait' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(x.name)} an/aus" data-tg></button><span class="pz">Preis <input type="number" min="0" step="1" inputmode="decimal" value="${x.min_price ?? ''}" data-pmin aria-label="Mindestpreis"> bis <input type="number" min="0" step="1" inputmode="decimal" value="${x.max_price || ''}" data-pmax aria-label="Höchstpreis" placeholder="∞"> €</span></div>`; }).join('') : '<p class="note">Der Bot hat noch keine Suchen.</p>';
+  // Funde
+  const sel = $('#snFs'), cur = sel.value, names = [...new Set((st.funde || []).map((f) => f.suche).filter(Boolean))];
+  sel.innerHTML = '<option value="">Alle Suchen</option>' + names.map((n) => `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const showHid = $('#snHid').checked;
+  const hid = new Set(pend.filter((c) => c.type === 'fund_status' && c.status === 'ausgeblendet').map((c) => c.fid));
+  const fs = (st.funde || []).filter((f) => (!cur || f.suche === cur) && (showHid || (f.status !== 'ausgeblendet' && !hid.has(f.id))));
+  const neu = (st.funde || []).filter((f) => f.status === 'neu').length;
+  $('#snFn').textContent = st.funde && st.funde.length ? `${st.funde.length} gemerkt${neu ? ` · ${neu} neu` : ''}` : '';
+  const nav = $('#snNav'); nav.hidden = !neu; nav.textContent = neu;
+  $('#snFundeHint').innerHTML = st.funde_aktiv === false ? '<p class="note">Funde sind im Bot noch aus. Setz in der <code>config.json</code> des Bots unter <code>"settings"</code> <code>"funde_in_app": true</code> und starte den Bot neu.</p>' : '';
+  $('#snFunde').innerHTML = fs.length ? fs.map((f) => `<div class="sn-f ${esc(f.status)}" data-fid="${esc(f.id)}"><a class="im" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer" style="${f.image ? `background-image:url('${esc(f.image)}')` : ''}" aria-label="Auf Vinted öffnen">${f.status === 'neu' ? '<b>Neu</b>' : ''}</a><div class="bd"><div class="t" title="${esc(f.title)}">${esc(f.title)}</div><div class="m">${esc([f.brand, f.size, f.condition].filter(Boolean).join(' · '))}</div><div class="pr">${esc(eur(f.price))}${f.kosten && f.kosten !== f.price ? ` <small>· ${esc(eur(f.kosten))} gesamt</small>` : ''}</div><div class="m">${esc(f.suche || '')}${f.seen ? ' · ' + esc(snAgo(now - f.seen * 1000)) : ''}</div><div class="ac"><a class="btn small pri" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer" data-open>Ansehen</a><button class="btn small" data-hide="${f.status === 'ausgeblendet' ? 'gesehen' : 'ausgeblendet'}">${f.status === 'ausgeblendet' ? 'Zeigen' : 'Weg'}</button></div></div></div>`).join('') : `<p class="note">${st.funde && st.funde.length ? 'Keine Funde in dieser Auswahl.' : 'Noch keine Funde. Neue Treffer erscheinen hier, sobald der Bot sie meldet.'}</p>`;
+  // Befehle
+  const res = (st.results || []).slice().reverse();
+  $('#snLog').innerHTML = pend.map((c) => `<div class="note">⏳ ${esc(snCmdText(c))} …</div>`).join('') + (res.length ? res.slice(0, 8).map((r) => `<div class="${r.ok ? '' : 'no'}">${r.ok ? '✓' : '✗'} ${esc(r.msg)}</div>`).join('') : pend.length ? '' : '<span class="note">Noch nichts.</span>');
+}
+function snCmdText(c) { return { start: 'Bot starten', stop: 'Bot stoppen', toggle: `„${c.name}“ umschalten`, price: `Preis für „${c.name}“`, add: 'Neue Suche anlegen', fund_status: c.status === 'ausgeblendet' ? 'Fund ausblenden' : 'Fund zeigen' }[c.type] || c.type; }
+async function snCmd(cmd, okMsg) {
+  try { const r = await SN.api.call({ op: 'cmd', cmd }); (SN.data.pending = SN.data.pending || []).push(r.cmd); snRender(); if (okMsg) toast(okMsg); snLoad(); return true; }
+  catch (e) { toast(SN_ERR[e.code] || 'Hat nicht geklappt.'); return false; }
+}
+$('#snStart').onclick = () => snCmd({ type: 'start' }, 'Wird gestartet …');
+$('#snStop').onclick = () => snCmd({ type: 'stop' }, 'Wird gestoppt …');
+$('#snFs').onchange = snRender; $('#snHid').onchange = snRender;
+$('#snSearches').addEventListener('click', (e) => { const t = e.target.closest('[data-tg]'); if (!t || t.classList.contains('wait')) return; const n = t.closest('[data-sn]').dataset.sn; t.classList.add('wait'); t.setAttribute('aria-checked', t.getAttribute('aria-checked') !== 'true'); snCmd({ type: 'toggle', name: n }); });
+$('#snSearches').addEventListener('change', (e) => { const r = e.target.closest('[data-sn]'); if (!r || !e.target.matches('input')) return; const mn = $('[data-pmin]', r).value, mx = $('[data-pmax]', r).value; if (mn !== '' && mx !== '' && +mn > +mx) { toast('Mindestpreis ist höher als der Höchstpreis.'); return; } snCmd({ type: 'price', name: r.dataset.sn, min_price: mn === '' ? 0 : +mn, max_price: mx === '' ? 0 : +mx }, 'Preis wird gespeichert …'); });
+$('#snFunde').addEventListener('click', (e) => { const f = e.target.closest('[data-fid]'); if (!f) return; const h = e.target.closest('[data-hide]'); if (h) { snCmd({ type: 'fund_status', fid: f.dataset.fid, status: h.dataset.hide }); return; } if (e.target.closest('a') && f.classList.contains('neu')) { const x = (SN.data.state.funde || []).find((y) => y.id === f.dataset.fid); if (x) x.status = 'gesehen'; snCmd({ type: 'fund_status', fid: f.dataset.fid, status: 'gesehen' }); } });
+$('#snAdd').addEventListener('submit', async (e) => { e.preventDefault(); const u = $('#snUrl').value.trim(); if (!/^https:\/\/([\w-]+\.)*vinted\.[a-z.]+\//i.test(u)) { toast('Bitte einen Vinted-Link einfügen.'); return; } if (await snCmd({ type: 'add', url: u, name: $('#snName').value.trim() }, 'Suche wird angelegt …')) { $('#snUrl').value = ''; $('#snName').value = ''; } });
+function snSure(b, q) {
+  if (b.dataset.sure) { clearTimeout(+b.dataset.sure); delete b.dataset.sure; b.textContent = b.dataset.lab; return true; }
+  b.dataset.lab = b.textContent; b.textContent = q;
+  b.dataset.sure = setTimeout(() => { delete b.dataset.sure; b.textContent = b.dataset.lab; }, 4000); return false;
+}
+async function snPair() {
+  if (SN.data && SN.data.paired && !snSure(this, 'Alter Schlüssel wird ungültig. Nochmal tippen')) return;
+  try {
+    const r = await SN.api.call({ op: 'pair' });
+    const cfg = JSON.stringify({ website: SN.api.website(), schluessel: r.key, bot: 'http://127.0.0.1:5001' }, null, 2);
+    const dl = await claude.use('downloads'); await dl.save({ filename: 'bruecke.json', data: new Blob([cfg], { type: 'application/json' }) });
+    toast('bruecke.json heruntergeladen. Leg sie neben bruecke.py.'); snLoad();
+  } catch (e) { toast(SN_ERR[e.code] || 'Schlüssel konnte nicht erstellt werden.'); }
+}
+$('#snPair').onclick = snPair; $('#snRekey').onclick = snPair;
+$('#snUnpair').onclick = async function () { if (!snSure(this, 'Wirklich trennen? Nochmal tippen')) return; try { await SN.api.call({ op: 'unpair' }); snLoad(); } catch (e) { toast('Hat nicht geklappt.'); } };
 
 route(); render(); startDb();
 }
