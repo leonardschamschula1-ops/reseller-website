@@ -653,7 +653,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="ab">
       <div class="box">
         <h3>Verkäufe aus Gmail</h3>
-        <p class="note">Liest die Vinted-Mails „Deine Transaktion wurde abgeschlossen“. Daraus kommen Titel, Datum und der Betrag, den du für den Artikel bekommen hast. Die App liest nur, sie schreibt und löscht keine Mails.</p>
+        <p class="note">Liest die Vinted-Verkaufsmails der letzten 2 Tage und zeigt nur die, die zu einem Artikel auf Lager passen, mit Datum und Betrag. Die App liest nur, sie schreibt und löscht keine Mails.</p>
         <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="gmGo" type="button">Gmail prüfen</button><button class="btn ghost" id="gmSwitch" type="button" hidden>Anderes Gmail-Konto</button></div>
         <p class="note" id="gmWho"></p>
         <p class="note" id="gmNote"></p>
@@ -2022,8 +2022,8 @@ $('#gmGo').onclick = async () => {
   btn.disabled = true; note.textContent = 'Suche Vinted-Mails …';
   try {
     const opn = openItems();
-    const from = opn.map((i) => i.buyDate).filter(Boolean).sort()[0] || (() => { const d = new Date(); d.setDate(d.getDate() - 90); return d.toISOString().slice(0, 10); })();
-    const q = `from:no-reply@vinted.de subject:(Transaktion abgeschlossen) after:${from.replace(/-/g, '/')}`;
+    // Nur die Verkaufsmails der letzten 2 Tage lesen
+    const q = 'from:no-reply@vinted.de subject:(Transaktion abgeschlossen) newer_than:2d';
     const res = await mcp.callTool('Gmail', 'search_threads', { query: q, pageSize: 50, view: 'THREAD_VIEW_IDS_ONLY' });
     const threads = ((res.payload && res.payload.threads) || []).map((t) => t.id);
     const found = [];
@@ -2038,12 +2038,13 @@ $('#gmGo').onclick = async () => {
     }
     const pool = opn.slice(); const props = [];
     for (const f of found) {
-      const it = bestItem(f.title, pool); if (it) pool.splice(pool.indexOf(it), 1);
-      props.push({ kind: 'sold', title: f.title, date: f.date, price: f.price, mailId: f.mailId, itemId: it ? it.id : '', on: !!it });
+      // Nur Verkäufe zeigen, die zu einem Artikel auf Lager oder online passen
+      const it = bestItem(f.title, pool); if (!it) continue; pool.splice(pool.indexOf(it), 1);
+      props.push({ kind: 'sold', title: f.title, date: f.date, price: f.price, mailId: f.mailId, itemId: it.id, on: true });
     }
-    let none = 'Keine neuen Verkaufsmails gefunden.';
+    let none = found.length ? `${found.length} Verkaufsmail${found.length === 1 ? '' : 's'} aus den letzten 2 Tagen, aber keine passt zu einem Artikel auf Lager.` : 'Keine Verkaufsmails aus den letzten 2 Tagen.';
     if (!found.length) { try { none += ' ' + gmInfoText(await gmLast(mcp)); } catch (e2) {} }
-    note.textContent = found.length ? `${found.length} neue Verkaufsmail${found.length === 1 ? '' : 's'} gefunden.` : none;
+    note.textContent = props.length ? `${props.length} Artikel auf Lager wurde${props.length === 1 ? '' : 'n'} verkauft.` : none;
     showVor(props, 'Aus Gmail. Prüf die Zuordnung und tipp dann auf „Ausgewählte übernehmen“. Der Betrag ist das, was Vinted dir für den Artikel gutgeschrieben hat.');
   } catch (e) {
     note.textContent = MCP_ERR[e && e.code] || (e && e.code === 'tool_error' ? 'Gmail hat einen Fehler gemeldet: ' + (e.message || '') : 'Gmail konnte nicht gelesen werden. Versuch es nochmal.');
