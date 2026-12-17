@@ -21,23 +21,35 @@ async function whoIs(req) {
 
 const plain = (status) => new Response(String(status), { status });
 
+// Zähler um 1 erhöhen, nur wenn er seit dem Lesen unverändert ist: gleichzeitige Anfragen zählen alle mit
+async function countUse(store, key) {
+  for (let k = 0; k < 5; k++) {
+    const cur = await store.getWithMetadata(key);
+    const used = cur ? Number(cur.data) || 0 : 0;
+    if (used >= LIMIT) return false;
+    const r = await store.set(key, String(used + 1), cur ? { onlyIfMatch: cur.etag } : { onlyIfNew: true });
+    if (r.modified) return true;
+  }
+  return false; // zu viele gleichzeitige Anfragen
+}
+
 export default async (req) => {
   if (req.method !== 'POST') return plain(405);
   const u = await whoIs(req);
   if (!u) return plain(401);
-  if (ALLOWED.length && !ALLOWED.includes(u.email)) return plain(403);
-
-  // Tageslimit pro Person (schützt vor hohen Kosten)
-  const day = new Date().toISOString().slice(0, 10), key = `${day}/${u.uid}`;
-  let store = null, used = 0;
-  try { store = getStore('ki-limit'); used = Number(await store.get(key)) || 0; } catch (e) { store = null; }
-  if (used >= LIMIT) return plain(429);
+  // Ohne ALLOWED_EMAILS darf niemand die KI nutzen: sonst zahlt der Betreiber für jedes Google-Konto
+  if (!ALLOWED.includes(u.email)) return plain(403);
 
   let body;
   try { body = await req.json(); } catch (e) { return plain(400); }
   const messages = Array.isArray(body.messages) ? body.messages.slice(-30) : [];
   if (!messages.length || messages[0].role !== 'user') return plain(400);
-  if (store) { try { await store.set(key, String(used + 1)); } catch (e) {} }
+
+  // Tageslimit pro Person (schützt vor hohen Kosten). Ohne Zähler keine KI.
+  const day = new Date().toISOString().slice(0, 10);
+  let ok;
+  try { ok = await countUse(getStore({ name: 'ki-limit', consistency: 'strong' }), `${day}/${u.uid}`); } catch (e) { console.error('ki-limit', e && e.message); return plain(503); }
+  if (!ok) return plain(429);
 
   const enc = new TextEncoder();
   const out = new ReadableStream({

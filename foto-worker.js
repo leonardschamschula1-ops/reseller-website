@@ -53,10 +53,11 @@ async function fetchModel(db, name) {
   const buf = new Uint8Array(M.size);
   let off = 0;
   for (let i = 0; i < M.parts; i++) {
-    const r = await fetch(BASE + 'modell/' + name + '-' + i + '.json');
+    const r = await fetch(BASE + 'modell/' + name + '-' + i + '.bin');
     if (!r.ok) throw new Error('Modell-Teil nicht ladbar (' + r.status + ')');
-    const j = await r.json(), bin = atob(j.base64), n = bin.length;
-    for (let k = 0; k < n; k++) buf[off + k] = bin.charCodeAt(k);
+    const part = new Uint8Array(await r.arrayBuffer()), n = part.length;
+    if (off + n > M.size) throw new Error('Modell unvollständig geladen');
+    buf.set(part, off);
     off += n; loadedBytes += n;
     post({ type: 'progress', loaded: loadedBytes, total: TOTAL, phase: 'download' });
   }
@@ -65,9 +66,9 @@ async function fetchModel(db, name) {
   return buf;
 }
 async function init() {
-  const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+  // onnxruntime-web 1.31.1 liegt komplett in ort/: kein fremder Server lädt Code in diese Seite
+  const ORT = BASE + 'ort/';
   importScripts(ORT + 'ort.wasm.min.js');
-  // Die Laufzeit (.wasm) kommt aus der App selbst: fremde Server darf die Seite nicht abfragen
   const wr = await fetch(BASE + 'ort/ort-wasm-simd-threaded.wasm');
   if (!wr.ok) throw new Error('KI-Laufzeit nicht ladbar (' + wr.status + ')');
   ort.env.wasm.wasmBinary = await wr.arrayBuffer();
