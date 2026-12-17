@@ -676,7 +676,7 @@ html[data-theme=light] .lo-v.ja{color:#16a34a}html[data-theme=light] .lo-v.ha{co
     <div class="ab">
       <div class="box">
         <h3>Verkäufe aus Gmail</h3>
-        <p class="note">Liest die Vinted-Verkaufsmails der letzten 2 Tage und zeigt nur die, die zu einem Artikel auf Lager passen, mit Datum und Betrag. Die App liest nur, sie schreibt und löscht keine Mails.</p>
+        <p class="note">Liest die Vinted-Verkaufsmails seit dem letzten Abgleich (beim ersten Mal die der letzten 2 Tage) und zeigt nur die, die zu einem Artikel auf Lager passen, mit Datum und Betrag. Die App liest nur, sie schreibt und löscht keine Mails.</p>
         <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="gmGo" type="button">Gmail prüfen</button><button class="btn ghost" id="gmSwitch" type="button" hidden>Anderes Gmail-Konto</button></div>
         <p class="note" id="gmWho"></p>
         <p class="note" id="gmNote"></p>
@@ -1284,7 +1284,7 @@ $('#impFile').addEventListener('change', async (e) => {
   try {
     let rows;
     if (/\.xlsx?$/i.test(file.name)) {
-      if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+      if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'lib/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
       const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true });
       const sh = wb.SheetNames.find((n) => /artikel/i.test(n)) || wb.SheetNames[0];
       rows = XLSX.utils.sheet_to_json(wb.Sheets[sh], { header: 1, raw: true });
@@ -1326,7 +1326,7 @@ function mapRows(rows) {
     let nr = parseInt(g('nr'), 10); if (!nr || used.has(nr)) { while (used.has(n)) n++; nr = n; } used.add(nr);
     const sell = num(g('sell'));
     const st = String(g('status') || '').trim();
-    out.push({ id: newId() + out.length, nr, name, brand: String(g('brand') ?? '').trim() || null, buy: num(g('buy')), buyShip: num(g('buyShip')), desc: String(g('desc') ?? '').trim() || null, sell, buyDate: toISO(g('buyDate')), sellDate: toISO(g('sellDate')), source: String(g('source') ?? '').trim() || null, platform: g('platform') ? platOf({ platform: g('platform') }) : null, notes: String(g('notes') ?? '').trim() || null, status: sell != null ? 'Verkauft' : (['Auf Lager', 'Online'].includes(st) ? st : 'Auf Lager') });
+    out.push({ id: newId() + out.length, nr, name, brand: String(g('brand') ?? '').trim() || null, buy: num(g('buy')), buyShip: num(g('buyShip')), desc: String(g('desc') ?? '').trim() || null, sell, buyDate: toISO(g('buyDate')), sellDate: toISO(g('sellDate')), source: String(g('source') ?? '').trim() || null, platform: g('platform') ? platOf({ platform: g('platform') }) : null, notes: String(g('notes') ?? '').trim() || null, status: sell != null ? 'Verkauft' : (['Auf Lager', 'Online', 'Verkauft'].includes(st) ? st : 'Auf Lager') });
   }
   return out;
 }
@@ -1361,9 +1361,12 @@ $('#resetGo').onclick = async () => {
   else { items = []; render(); toast('Account zurückgesetzt. Dein Dashboard ist jetzt leer.'); }
 };
 $('#impGo').onclick = async () => {
-  $('#impDlg').close(); let ok = 0;
-  for (const it of pending) { if (await saveItem(it)) ok++; }
-  toast(`${ok} Artikel importiert`); pending = [];
+  $('#impDlg').close();
+  if (!col) { toast('Melde dich zuerst an.'); return; }
+  // Alle auf einmal schreiben: onSnapshot zeichnet danach einmal neu statt nach jeder Zeile
+  const r = await Promise.allSettled(pending.map((it) => col.doc(it.id).set(clean(it))));
+  const ok = r.filter((x) => x.status === 'fulfilled').length;
+  toast(ok === pending.length ? `${ok} Artikel importiert` : `${ok} von ${pending.length} Artikeln importiert, ${pending.length - ok} konnten nicht gespeichert werden.`); pending = [];
 };
 $('#expBtn').onclick = async () => {
   const H = ['Nr.', 'Artikel', 'Marke', 'Status', 'Einkaufspreis', 'Versand Einkauf', 'Einkauf gesamt', 'Verkaufspreis', 'Gewinn', 'Einkaufsdatum', 'Verkaufsdatum', 'Quelle', 'Plattform', 'Notizen', 'Beschreibung'];
@@ -1387,8 +1390,8 @@ async function startDb() {
   let timer = setTimeout(() => { if (!ready) $('#loadNote').textContent = 'Deine Daten sind gerade nicht erreichbar. Die Seite versucht es weiter.'; }, 10000);
   try { db = window.claude ? await claude.use('db') : null; } catch (e) { db = null; }
   if (!db) { clearTimeout(timer); ready = true; $('#loadNote').textContent = 'Speichern ist in dieser Ansicht nicht möglich. Melde dich an, um deine Daten zu sehen.'; render(); return; }
-  let uid = null, owner = false;
-  try { const u = await claude.use('user'); if (u) { uid = await u.id(); owner = (await u.isOwner()) ?? false; } } catch (e) {}
+  let uid = null;
+  try { const u = await claude.use('user'); if (u) uid = await u.id(); } catch (e) {}
   if (!uid) { clearTimeout(timer); ready = true; $('#loadNote').textContent = 'Melde dich an, um deinen eigenen Bereich zu nutzen.'; render(); return; }
   // Jeder Nutzer hat seinen eigenen, privaten Bereich
   col = db.collection('data/users/' + uid);
@@ -1403,22 +1406,13 @@ async function startDb() {
     items = snap.docs.filter((d) => !d.id.startsWith('_')).map((d) => ({ id: d.id, ...d.data() }));
     if (!snap.metadata.fromCache) {
       ready = true; clearTimeout(timer); $('#loadNote').textContent = '';
-      if (!checked) { checked = true; if (!snap.docs.some((d) => d.id === '_info')) migrate(owner, snap.docs.length > 0); }
+      if (!checked) { checked = true; if (!snap.docs.some((d) => d.id === '_info')) markInfo(); }
     }
     render();
   }, (err) => { clearTimeout(timer); ready = true; $('#loadNote').textContent = 'Die Daten konnten nicht geladen werden. Lade die Seite später neu.'; render(); });
 }
-// Einmalig: Artikel aus der alten gemeinsamen Liste in den eigenen Bereich des Besitzers übernehmen
-async function migrate(owner, hasOwn) {
-  try {
-    if (owner && !hasOwn) {
-      const old = await db.collection('items').get();
-      for (const d of old.docs) await col.doc(d.id).set({ ...d.data() });
-      if (old.size) toast(old.size + ' Artikel in deinen Bereich übernommen');
-    }
-    await col.doc('_info').set({ v: 1, seit: today() });
-  } catch (e) {}
-}
+// Einmalig: merken, seit wann es den Bereich gibt (Account-Seite)
+async function markInfo() { try { await col.doc('_info').set({ v: 1, seit: today() }); } catch (e) {} }
 
 /* ---------- Foto-Tool ---------- */
 const BASE = new URL('.', location.href).href;
@@ -2082,18 +2076,21 @@ $('#gmGo').onclick = async () => {
   btn.disabled = true; note.textContent = 'Suche Vinted-Mails …';
   try {
     const opn = openItems();
-    // Nur die Verkaufsmails der letzten 2 Tage lesen
-    const q = 'from:vinted subject:(Transaktion abgeschlossen) newer_than:2d';
+    // Verkaufsmails seit dem letzten Abgleich lesen (1 Tag Puffer), beim ersten Mal die der letzten 2 Tage
+    let ab = null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(abState.gmailBis || '')) { const d = dOf(abState.gmailBis); d.setDate(d.getDate() - 1); ab = isoD(d); }
+    const q = 'from:vinted subject:(Transaktion abgeschlossen) ' + (ab ? 'after:' + ab.replace(/-/g, '/') : 'newer_than:2d');
+    const seit = ab ? 'seit ' + dmy(ab) : 'aus den letzten 2 Tagen';
     const res = await mcp.callTool('Gmail', 'search_threads', { query: q, pageSize: 50, view: 'THREAD_VIEW_IDS_ONLY' });
     const threads = ((res.payload && res.payload.threads) || []).map((t) => t.id);
-    const found = [];
+    const found = []; let bad = 0;
     for (let k = 0; k < threads.length; k++) {
       note.textContent = `Lese Mail ${k + 1} von ${threads.length} …`;
       const th = (await mcp.callTool('Gmail', 'get_thread', { threadId: threads[k], messageFormat: 'PLAIN_TEXT' })).payload || {};
       for (const m of th.messages || []) {
         if ((abState.done || []).includes(m.id)) continue;
         const sale = parseSale(m.plaintextBody || m.snippet);
-        if (sale) found.push({ ...sale, mailId: m.id });
+        if (sale) found.push({ ...sale, mailId: m.id }); else bad++;
       }
     }
     const pool = opn.slice(); const props = [];
@@ -2105,9 +2102,12 @@ $('#gmGo').onclick = async () => {
       const it = ki ? ki[k] : bestItem(f.title, pool); if (!it || !pool.includes(it)) continue; pool.splice(pool.indexOf(it), 1);
       props.push({ kind: 'sold', title: f.title, date: f.date, price: f.price, mailId: f.mailId, itemId: it.id, on: true });
     }
-    let none = found.length ? `${found.length} Verkaufsmail${found.length === 1 ? '' : 's'} aus den letzten 2 Tagen, aber keine passt zu einem deiner Artikel, die noch nicht verkauft sind.` : 'Keine Verkaufsmails aus den letzten 2 Tagen.';
-    if (!found.length) { try { none += ' ' + gmInfoText(await gmLast(mcp)); } catch (e2) {} }
-    note.textContent = props.length ? `${props.length} Artikel auf Lager wurde${props.length === 1 ? '' : 'n'} verkauft.` : none;
+    let none = found.length ? `${found.length} Verkaufsmail${found.length === 1 ? '' : 's'} ${seit}, aber keine passt zu einem deiner Artikel, die noch nicht verkauft sind.` : bad ? '' : `Keine Verkaufsmails ${seit}.`;
+    if (!found.length && !bad) { try { none += ' ' + gmInfoText(await gmLast(mcp)); } catch (e2) {} }
+    // Vinted hat den Mailtext geändert: lieber laut melden als „keine Verkäufe“ anzeigen
+    const fmt = bad ? ` ${bad} Vinted-Mail${bad === 1 ? '' : 's'} ${seit} konnte${bad === 1 ? '' : 'n'} nicht gelesen werden (unbekanntes Format).` : '';
+    note.textContent = ((props.length ? `${props.length} Artikel auf Lager wurde${props.length === 1 ? '' : 'n'} verkauft.` : none) + fmt).trim();
+    if (!props.length && !bad) await saveAb(); // nichts offen: der nächste Abgleich darf ab heute suchen
     showVor(props, 'Aus Gmail. Prüf die Zuordnung und tipp dann auf „Ausgewählte übernehmen“. Der Betrag ist das, was Vinted dir für den Artikel gutgeschrieben hat.');
   } catch (e) {
     note.textContent = MCP_ERR[e && e.code] || (e && e.code === 'tool_error' ? 'Gmail hat einen Fehler gemeldet: ' + (e.message || '') : 'Gmail konnte nicht gelesen werden. Versuch es nochmal.');

@@ -1,0 +1,3 @@
+# Modelle und WebAssembly nie als Text behandeln, sonst macht autocrlf sie kaputt
+*.bin binary
+*.wasm binary

@@ -1,2 +1,5 @@
 node_modules/
 .netlify/
+.env
+# wird beim Deploy aus src/shim.js gebaut (npm run build)
+shim.js
