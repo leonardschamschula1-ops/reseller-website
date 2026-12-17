@@ -16,7 +16,8 @@ Jede Person meldet sich mit Google an und sieht nur ihre eigenen Daten.
 | **Lohnt sich das?** | Fotos und Preis eines Artikels im Laden: Die KI schätzt den Verkaufspreis, einen maximalen Einkaufspreis und ein Angebot und empfiehlt *kaufen*, *handeln* oder *lassen*. Die eigenen bisherigen Verkäufe fließen ein |
 | **KI-Coach** | Chat mit Tipps zum Reselling. Man kann der KI eigenes Wissen beibringen |
 | **Account** | Gmail verbinden/trennen, Aussehen (System, Hell, Dunkel), Account zurücksetzen |
-| Pläne, Snipebot | Nur Oberfläche: Bezahlung und Snipebot sind noch nicht gebaut (*bald*) |
+| **Snipebot** | Funde und Suchen des Vinted-Bots auf dem anderen PC: Suchen an/aus, Preise, neue Suche per Link, Bot starten/stoppen (siehe unten) |
+| Pläne | Nur Oberfläche: Bezahlung ist noch nicht gebaut (*bald*) |
 
 ## Aufbau
 
@@ -32,7 +33,8 @@ Browser
  └─ foto-worker.js      Web Worker: Freistellen mit ONNX Runtime (U2-Net + ISNet)
 
 Netlify
- └─ netlify/functions/ki.mjs   /api/ki: prüft den Firebase-Login, Tageslimit, ruft die Anthropic-API (Stream)
+ ├─ netlify/functions/ki.mjs      /api/ki: prüft den Firebase-Login, Tageslimit, ruft die Anthropic-API (Stream)
+ └─ netlify/functions/sniper.mjs  /api/sniper: Snipebot-Daten (Netlify Blobs) und Befehle an die Brücke
 ```
 
 Die App wurde ursprünglich als Claude-Artifact gebaut und benutzt dessen Schnittstelle `window.claude.use('db' | 'sample' | 'mcp' | …)`. `src/shim.js` stellt dieselbe Schnittstelle nach, nur mit Firebase und dem eigenen KI-Server. Die App wird inzwischen direkt hier weiterentwickelt: `index.html` in diesem Repo ist die Quelle.
@@ -95,3 +97,11 @@ Ohne `netlify dev` lädt die Seite zwar, aber die KI-Funktionen geben Fehler, we
 - Artikel liegen in Firestore unter der Nutzer-ID. Die Regeln lassen nur den Besitzer lesen und schreiben.
 - Fotos werden im Browser freigestellt und nicht hochgeladen. Nur für KI-Funktionen gehen verkleinerte Fotos (max. 1280 px, JPEG) über `/api/ki` an die Anthropic-API.
 - Gmail wird nur gelesen. Der Zugriffsschlüssel bleibt im `sessionStorage` des Browsers, läuft nach etwa 50 Minuten ab und wird beim Trennen widerrufen. Gmail kann mit einem anderen Google-Konto verbunden werden als dem Login-Konto.
+
+## Snipebot
+
+Der Bereich „Snipebot“ zeigt Funde und Suchen des Vinted-Bots ([VintedSniperBot](https://github.com/JustinHennig/VintedSniperBot)), der auf einem anderen PC läuft. Der Bot selbst bleibt unverändert.
+
+- Netlify-Funktion `/api/sniper` (`netlify/functions/sniper.mjs`): speichert pro Nutzer Status, Suchen und Funde in Netlify Blobs und reicht Befehle aus der App weiter (Start/Stop, Suche an/aus, Preis, Suche per Link, Fund ausblenden). Kauft nichts, schreibt niemandem.
+- Brücke `tools/snipebot-bruecke/bruecke.py` (nur Python, keine Pakete): läuft auf dem Bot-PC, fragt alle 15 s das Bot-Dashboard ab (Standard `http://127.0.0.1:5001`) und gleicht mit der Website ab. Zugang über einen Schlüssel, den die App als `bruecke.json` herunterlädt.
+- Damit Funde ankommen, braucht der Bot in seiner `config.json` unter `settings` den Eintrag `"funde_in_app": true`.

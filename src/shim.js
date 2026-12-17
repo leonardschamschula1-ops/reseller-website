@@ -220,6 +220,18 @@ const accountApi = {
   logout: async () => { sessionStorage.removeItem('gmailTok'); await signOut(auth); location.reload(); },
 };
 
+/* ---------- Snipebot (Abgleich mit der Brücke auf dem Bot-PC) ---------- */
+const sniperApi = {
+  async call(body) {
+    const u = current || await userP;
+    const r = await fetch('/api/sniper', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + await u.getIdToken() }, body: JSON.stringify(body) });
+    let j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw Object.assign(new Error(j.error || String(r.status)), { code: j.error || String(r.status), status: r.status });
+    return j;
+  },
+  website: () => location.origin,
+};
+
 /* ---------- window.claude ---------- */
 const userApi = { id: async () => (await userP).uid, isOwner: async () => true, canEdit: async () => true, me: async () => { const u = await userP; return { id: u.uid, name: u.displayName || '', email: u.email || '' }; } };
 window.claude = {
@@ -231,6 +243,7 @@ window.claude = {
     if (name === 'downloads') return dlApi;
     if (name === 'mcp') { await userP; return mcpApi; }
     if (name === 'account') { await userP; return accountApi; }
+    if (name === 'sniper') { await userP; return sniperApi; }
     return null;
   },
 };
