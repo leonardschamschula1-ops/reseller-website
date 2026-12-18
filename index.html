@@ -857,7 +857,7 @@ html[data-theme=light] .lo-v.ja{color:#16a34a}html[data-theme=light] .lo-v.ha{co
           <li>Damit Funde ankommen: in der <code>config.json</code> des Bots unter <code>"settings"</code> den Eintrag <code>"funde_in_app": true</code> setzen und den Bot neu starten.</li>
           <li><code>start_bruecke.bat</code> doppelklicken und das Fenster offen lassen. Nach ein paar Sekunden steht hier oben „Läuft“.</li>
         </ol>
-        <p class="note">Läuft der Bot auf einem anderen Gerät im selben WLAN (z. B. Raspberry Pi), trag in <code>bruecke.json</code> bei <code>"bot"</code> dessen Adresse ein, z. B. <code>http://192.168.0.50:5001</code>.</p>
+        <p class="note">Die Brücke muss auf demselben Gerät laufen wie der Bot, denn das Bot-Dashboard nimmt nur Verbindungen vom eigenen Gerät an. Läuft der Bot auf dem Raspberry Pi, kommt die Brücke also auch auf den Pi. Dort startet sie ein Dienst, die Anleitung steht im README des Bots unter „Reseller-Website“.</p>
         <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="snPair">Schlüssel erstellen</button></div>
       </div>
       <div class="sn-grid" id="snMain" hidden>

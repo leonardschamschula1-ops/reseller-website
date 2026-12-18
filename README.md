@@ -16,7 +16,7 @@ Jede Person meldet sich mit Google an und sieht nur ihre eigenen Daten.
 | **Lohnt sich das?** | Fotos und Preis eines Artikels im Laden: Die KI schätzt den Verkaufspreis, einen maximalen Einkaufspreis und ein Angebot und empfiehlt *kaufen*, *handeln* oder *lassen*. Die eigenen bisherigen Verkäufe fließen ein |
 | **KI-Coach** | Chat mit Tipps zum Reselling. Man kann der KI eigenes Wissen beibringen |
 | **Account** | Gmail verbinden/trennen, Aussehen (System, Hell, Dunkel), Account zurücksetzen |
-| **Snipebot** | Funde und Suchen des Vinted-Bots auf dem anderen PC: Suchen an/aus, Preise, neue Suche per Link, Bot starten/stoppen (siehe unten) |
+| **Snipebot** | Funde und Suchen des Vinted-Bots: Suchen an/aus, Preise, neue Suche per Link, Bot starten/stoppen (siehe unten) |
 | Pläne | Nur Oberfläche: Bezahlung ist noch nicht gebaut (*bald*) |
 
 ## Aufbau
@@ -100,8 +100,8 @@ Ohne `netlify dev` lädt die Seite zwar, aber die KI-Funktionen geben Fehler, we
 
 ## Snipebot
 
-Der Bereich „Snipebot“ zeigt Funde und Suchen des Vinted-Bots ([VintedSniperBot](https://github.com/JustinHennig/VintedSniperBot)), der auf einem anderen PC läuft. Der Bot selbst bleibt unverändert.
+Der Bereich „Snipebot“ zeigt Funde und Suchen des Vinted-Bots ([VintedSniperBot](https://github.com/JustinHennig/VintedSniperBot)), der auf einem anderen PC oder dem Raspberry Pi läuft.
 
 - Netlify-Funktion `/api/sniper` (`netlify/functions/sniper.mjs`): speichert pro Nutzer Status, Suchen und Funde in Netlify Blobs und reicht Befehle aus der App weiter (Start/Stop, Suche an/aus, Preis, Suche per Link, Fund ausblenden). Kauft nichts, schreibt niemandem.
-- Brücke `tools/snipebot-bruecke/bruecke.py` (nur Python, keine Pakete): läuft auf dem Bot-PC, fragt alle 15 s das Bot-Dashboard ab (Standard `http://127.0.0.1:5001`) und gleicht mit der Website ab. Zugang über einen Schlüssel, den die App als `bruecke.json` herunterlädt.
+- Brücke `tools/snipebot-bruecke/bruecke.py` (nur Python, keine Pakete): läuft auf demselben Gerät wie der Bot (das Bot-Dashboard lauscht nur auf `127.0.0.1`), auf dem Pi als Dienst `snipebot-bruecke` (Vorlage und Anleitung im Bot-Repo unter `deploy/`). Sie fragt alle 15 s das Bot-Dashboard ab (Standard `http://127.0.0.1:5001`) und gleicht mit der Website ab. Zugang über einen Schlüssel, den die App als `bruecke.json` herunterlädt.
 - Damit Funde ankommen, braucht der Bot in seiner `config.json` unter `settings` den Eintrag `"funde_in_app": true`.
