@@ -220,7 +220,7 @@ const accountApi = {
   logout: async () => { sessionStorage.removeItem('gmailTok'); await signOut(auth); location.reload(); },
 };
 
-/* ---------- Snipebot (Abgleich mit der Brücke auf dem Bot-PC) ---------- */
+/* ---------- Snipebot (Abgleich mit dem Bot, siehe bot/bruecke.py im Bot-Repo) ---------- */
 const sniperApi = {
   async call(body) {
     const u = current || await userP;

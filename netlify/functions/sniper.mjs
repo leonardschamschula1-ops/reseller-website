@@ -1,5 +1,5 @@
-// Snipebot-Abgleich: Die Website und die „Brücke“ auf dem PC, auf dem der Vinted-Bot läuft,
-// tauschen hier Daten aus. Die Brücke schickt Status, Suchen und Funde und holt sich Befehle
+// Snipebot-Abgleich: Die Website und der Vinted-Bot (bot/bruecke.py im Bot-Repo, die „Brücke“)
+// tauschen hier Daten aus. Der Bot schickt Status, Suchen und Funde und holt sich Befehle
 // (Start/Stop, Suche an/aus, Preis, neue Suche). Gespeichert wird in Netlify Blobs, getrennt pro Nutzer.
 // Es wird nichts gekauft und nichts auf Vinted angeboten.
 import { getStore } from '@netlify/blobs';

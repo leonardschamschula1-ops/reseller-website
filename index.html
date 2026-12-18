@@ -837,7 +837,7 @@ html[data-theme=light] .lo-v.ja{color:#16a34a}html[data-theme=light] .lo-v.ha{co
     <div class="snipe" id="snNone" hidden>
       <i class="pb eli">Elite</i>
       <h2>Snipebot</h2>
-      <p class="note">Der Snipebot funktioniert nur auf deiner Website, weil er dort mit der Brücke auf deinem Bot-PC redet.</p>
+      <p class="note">Der Snipebot funktioniert nur auf deiner Website, weil sich dein Bot dort meldet.</p>
     </div>
     <div class="sn" id="snApp">
       <div class="sn-head">
@@ -849,15 +849,14 @@ html[data-theme=light] .lo-v.ja{color:#16a34a}html[data-theme=light] .lo-v.ha{co
         <button class="btn small" id="snStop" hidden>■ Stoppen</button>
       </div>
       <div class="sn-box" id="snSetup" hidden>
-        <h3 style="margin:0 0 6px">PC mit dem Bot verbinden</h3>
-        <p class="note" style="margin:0">Dein Vinted-Bot läuft auf einem anderen PC. Dort startest du einmal die kleine „Brücke“. Sie liest Funde und Suchen beim Bot aus und schickt sie hierher. Am Bot selbst ändert sich nichts.</p>
+        <h3 style="margin:0 0 6px">Bot verbinden</h3>
+        <p class="note" style="margin:0">Dein Vinted-Bot meldet sich alle 15 Sekunden hier, schickt Funde und Suchen und holt deine Befehle ab. Dafür braucht er einmal einen Schlüssel.</p>
         <ol class="sn-steps">
-          <li>Auf dem Bot-PC: <a href="tools/snipebot-bruecke/bruecke.py" download>bruecke.py</a> und <a href="tools/snipebot-bruecke/start_bruecke.bat" download>start_bruecke.bat</a> herunterladen und zusammen in einen Ordner legen.</li>
-          <li>Hier auf <b>Schlüssel erstellen</b> tippen. Die Datei <code>bruecke.json</code> mit in denselben Ordner legen.</li>
+          <li>Hier auf <b>Schlüssel erstellen</b> tippen. Die Datei <code>bruecke.json</code> wird heruntergeladen.</li>
+          <li>In die <code>credentials.json</code> des Bots eintragen: <code>"bruecke": {"website": "…", "schluessel": "…"}</code>, beide Werte aus <code>bruecke.json</code>. Ein Neustart ist nicht nötig.</li>
           <li>Damit Funde ankommen: in der <code>config.json</code> des Bots unter <code>"settings"</code> den Eintrag <code>"funde_in_app": true</code> setzen und den Bot neu starten.</li>
-          <li><code>start_bruecke.bat</code> doppelklicken und das Fenster offen lassen. Nach ein paar Sekunden steht hier oben „Läuft“.</li>
         </ol>
-        <p class="note">Die Brücke muss auf demselben Gerät laufen wie der Bot, denn das Bot-Dashboard nimmt nur Verbindungen vom eigenen Gerät an. Läuft der Bot auf dem Raspberry Pi, kommt die Brücke also auch auf den Pi. Dort startet sie ein Dienst, die Anleitung steht im README des Bots unter „Reseller-Website“.</p>
+        <p class="note">Nach spätestens einer Minute steht hier oben „Läuft“.</p>
         <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="snPair">Schlüssel erstellen</button></div>
       </div>
       <div class="sn-grid" id="snMain" hidden>
@@ -2442,7 +2441,7 @@ function snRender() {
   if (!$('#snPair').dataset.sure) $('#snPair').textContent = paired ? 'Neuen Schlüssel erstellen' : 'Schlüssel erstellen';
   const S = $('#snSt');
   S.className = 'sn-st ' + (!paired ? '' : run ? 'on' : bot ? 'off' : 'dead');
-  $('#snSt span').textContent = !paired ? 'Nicht verbunden' : !st ? 'Warte auf die Brücke …' : !alive ? 'Brücke offline' : !st.bot_online ? 'Bot nicht erreichbar' : run ? 'Läuft' : 'Gestoppt';
+  $('#snSt span').textContent = !paired ? 'Nicht verbunden' : !st ? 'Warte auf den Bot …' : !alive ? 'Bot offline' : !st.bot_online ? 'Bot nicht erreichbar' : run ? 'Läuft' : 'Gestoppt';
   $('#snSeen').textContent = st && st.seen ? 'Zuletzt gemeldet ' + snAgo(now - st.seen) + (run && st.status.interval ? ` · sucht alle ${st.status.interval} min` : '') : '';
   const pend = d.pending || [], hasP = (t) => pend.some((c) => c.type === t);
   $('#snStart').hidden = !paired || !st || !!run; $('#snStop').hidden = !run;
@@ -2488,9 +2487,9 @@ async function snPair() {
   if (SN.data && SN.data.paired && !snSure(this, 'Alter Schlüssel wird ungültig. Nochmal tippen')) return;
   try {
     const r = await SN.api.call({ op: 'pair' });
-    const cfg = JSON.stringify({ website: SN.api.website(), schluessel: r.key, bot: 'http://127.0.0.1:5001' }, null, 2);
+    const cfg = JSON.stringify({ website: SN.api.website(), schluessel: r.key }, null, 2);
     const dl = await claude.use('downloads'); await dl.save({ filename: 'bruecke.json', data: new Blob([cfg], { type: 'application/json' }) });
-    toast('bruecke.json heruntergeladen. Leg sie neben bruecke.py.'); snLoad();
+    toast('bruecke.json heruntergeladen. Trag sie in die credentials.json des Bots ein.'); snLoad();
   } catch (e) { toast(SN_ERR[e.code] || 'Schlüssel konnte nicht erstellt werden.'); }
 }
 $('#snPair').onclick = snPair; $('#snRekey').onclick = snPair;
