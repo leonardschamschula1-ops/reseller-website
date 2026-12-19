@@ -10,7 +10,7 @@ Jede Person meldet sich mit Google an und sieht nur ihre eigenen Daten.
 |---|---|
 | **Übersicht** | Umsatz und Gewinn pro Monat, Gewinn nach Marke und Zeitraum, Umsatz pro Plattform, letzte Verkäufe |
 | **Artikel** | Liste aller Artikel mit Einkauf, Verkauf und Status (*Auf Lager*, *Online*, *Verkauft*). Import aus CSV/Excel, Export |
-| **Fotos & Beschreibung** | Fotos eines Artikels reinziehen (JPG, PNG oder ZIP). Der Hintergrund wird im Browser freigestellt und der Boden gegen Beton mit Schatten getauscht. Die KI liest ein Post-it mit Maßen und schreibt daraus die Beschreibung |
+| **Fotos & Beschreibung** | Fotos eines Artikels reinziehen (JPG, PNG oder ZIP). Der Hintergrund wird im Browser freigestellt und der Boden gegen Beton mit Schatten getauscht (Perspektive wie im Foto, Finger der haltenden Hand bleiben dran). Der Post-it mit den Maßen (weiß oder gelb) wird schon beim Hochladen erkannt, nicht bearbeitet und nicht heruntergeladen; per Knopf „Post-it“/„Kein Post-it“ korrigierbar. Die KI liest ihn und schreibt daraus die Beschreibung. **KI ändern** am fertigen Foto: Wunsch eintippen (z. B. „Finger wieder dran“, „Streifen links weg“, „heller“), die KI malt Stellen dazu/weg und passt Helligkeit, Farbe, Drehung, Zuschnitt oder Boden an; jede Änderung lässt sich zurücknehmen |
 | **Abgleichen** | Liest die Vinted-Verkaufsmails seit dem letzten Abgleich aus Gmail (nur lesen) und schlägt vor, welcher Artikel verkauft wurde. Die Marke muss dabei passen |
 | **Account-Analyse** | Screenshots vom eigenen Vinted-Profil hochladen und konkrete Verbesserungsvorschläge bekommen |
 | **Lohnt sich das?** | Fotos und Preis eines Artikels im Laden: Die KI schätzt den Verkaufspreis, einen maximalen Einkaufspreis und ein Angebot und empfiehlt *kaufen*, *handeln* oder *lassen*. Die eigenen bisherigen Verkäufe fließen ein |
@@ -55,7 +55,7 @@ Alle Skripte kommen von der eigenen Domain, keins von einem fremden CDN.
 | `modell/` | Die Modelle U2-Net und ISNet (quantisiert, je 3 Binär-Teile, zusammen ca. 90 MB). Werden im Browser in IndexedDB zwischengespeichert |
 | `ort/` | ONNX Runtime Web 1.31.1 (JS und WebAssembly), lokal ausgeliefert |
 | `lib/` | SheetJS `xlsx` 0.20.3 für den Excel-Import |
-| `beton/` | Beton-Texturen (hell, mittel, dunkel) |
+| `beton/` | Beton-Texturen: `neu` (hellgrau fein, Standard), `hell2`, `mittel2`, `dunkel2` |
 | `thumbs/` | Vorschaubilder für Artikel |
 
 ## Einrichten

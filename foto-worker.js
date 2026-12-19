@@ -6,7 +6,8 @@
    <- {type:'ready', backend}
    <- {type:'done', id, blob, ms}
    <- {type:'error', id, message} */
-let BASE = '', sessions = null, backend = 'wasm', loading = null;
+let BASE = '', sessions = null, backend = 'wasm', loading = null, DBG = {};
+const NAH_SIM = 0.5;
 const tex = {};
 const MODELS = {
   u2net: { parts: 3, size: 44212603, key: 'u2net-q8-v1' },
@@ -415,6 +416,121 @@ function growSeg(px, W, H, I, D, a, seeds, paint) {
   return res;
 }
 
+/* ---------- Aus der PC-Bildbearbeitung übernommen ---------- */
+// Kamerawinkel aus den Fugen von Fliesen/Parkett: Fluchtpunkt der nach hinten laufenden Linien
+// auf dem Boden (RANSAC über Kantenpunkte). Neigung in Radiant, 0 = senkrecht von oben / nicht erkennbar.
+function floorTilt(I, a, W, H) {
+  // wie die PC-Version: gerade Kantenstücke (Fugen) auf dem Boden suchen, dann ihren Fluchtpunkt
+  const s = Math.min(1, 600 / Math.max(W, H)), w = Math.max(16, Math.round(W * s)), h = Math.max(16, Math.round(H * s)), n = w * h;
+  const g = resize(s < 1 ? gauss(I, W, H, 0.5 / s) : I, W, H, w, h), near = gauss(resize(a, W, H, w, h), w, h, Math.sqrt(n) * 0.012);
+  const m = new Float32Array(n), an = new Float32Array(n);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x; if (near[i] > 0.01) continue;   // nur Boden, mit Abstand zum Artikel
+    const gx = g[i + 1] - g[i - 1] + 0.5 * (g[i - w + 1] - g[i - w - 1] + g[i + w + 1] - g[i + w - 1]);
+    const gy = g[i + w] - g[i - w] + 0.5 * (g[i + w - 1] - g[i - w - 1] + g[i + w + 1] - g[i - w + 1]);
+    m[i] = Math.hypot(gx, gy); an[i] = ((Math.atan2(gy, gx) + Math.PI / 2) % Math.PI + Math.PI) % Math.PI;
+  }
+  // Pixel mit gleicher Kantenrichtung zu Stücken verbinden (12 Richtungen, zweimal versetzt)
+  const segs = [], bin = new Int8Array(n), seen = new Uint8Array(n), stack = new Int32Array(n), minL = Math.max(w, h) / 25;
+  for (const off of [0, 0.5]) {
+    for (let i = 0; i < n; i++) bin[i] = m[i] >= 0.04 ? Math.floor(an[i] / Math.PI * 12 + off) % 12 : -1;
+    seen.fill(0);
+    for (let i0 = 0; i0 < n; i0++) {
+      if (bin[i0] < 0 || seen[i0]) continue;
+      const k = bin[i0]; let top = 0, cnt = 0; stack[top++] = i0; seen[i0] = 1; const px = [];
+      while (top) {
+        const i = stack[--top], x = i % w, y = (i - x) / w; px.push(i); cnt++;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+          const j = Y * w + X; if (!seen[j] && bin[j] === k) { seen[j] = 1; stack[top++] = j; }
+        }
+      }
+      if (cnt < 8) continue;
+      let mx = 0, my = 0; for (const i of px) { mx += i % w; my += (i / w) | 0; } mx /= cnt; my /= cnt;
+      let sxx = 0, syy = 0, sxy = 0; for (const i of px) { const X = i % w - mx, Y = ((i / w) | 0) - my; sxx += X * X; syy += Y * Y; sxy += X * Y; }
+      sxx /= cnt - 1; syy /= cnt - 1; sxy /= cnt - 1;
+      const tr = (sxx + syy) / 2, dq = Math.sqrt(((sxx - syy) / 2) ** 2 + sxy * sxy), l1 = tr + dq, l2 = tr - dq;
+      let dx = sxy, dy = l1 - sxx; if (Math.abs(dx) + Math.abs(dy) < 1e-9) { dx = sxx >= syy ? 1 : 0; dy = 1 - dx; }
+      const dl = Math.hypot(dx, dy); dx /= dl; dy /= dl;
+      let lo = Infinity, hi = -Infinity; for (const i of px) { const p = (i % w - mx) * dx + (((i / w) | 0) - my) * dy; if (p < lo) lo = p; if (p > hi) hi = p; }
+      const L = hi - lo; if (L < minL || l2 > (L / 8) ** 2) continue;
+      const ang = ((Math.atan2(dy, dx) * 180 / Math.PI) % 180 + 180) % 180;
+      if (ang > 30 && ang < 150) segs.push([mx, my, dx, dy, L]);   // nach hinten laufend; flachere Linien (z. B. Kabel) nicht
+    }
+  }
+  if (segs.length < 2) return 0;
+  let total = 0; for (const p of segs) total += p[4];
+  let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const tol = Math.sin(1.5 * Math.PI / 180);
+  let best = null, bestS = 0;
+  for (let it = 0; it < 300; it++) {
+    const A = segs[Math.floor(rnd() * segs.length)], B = segs[Math.floor(rnd() * segs.length)];
+    const d = A[2] * B[3] - A[3] * B[2]; if (Math.abs(d) < 1e-3) continue;
+    const t = ((B[0] - A[0]) * B[3] - (B[1] - A[1]) * B[2]) / d, vx = A[0] + t * A[2], vy = A[1] + t * A[3];
+    if (vy > 0) continue;   // Fluchtpunkt muss über dem Bild liegen
+    let sc = 0;
+    for (const p of segs) { const ex = vx - p[0], ey = vy - p[1]; if (Math.abs(p[2] * ey - p[3] * ex) / Math.hypot(ex, ey) < tol) sc += p[4]; }
+    if (sc > bestS) { bestS = sc; best = [vx, vy]; }
+  }
+  if (!best || bestS < 0.25 * total) return 0;
+  const tilt = Math.atan(0.7515 * Math.max(w, h) / (h / 2 - best[1]));
+  return tilt > 0.05 && tilt < 1.1 ? tilt : 0;   // 3°..63°, sonst lieber flach
+}
+// Beton in Perspektive: wie das flache "cover"-Bild, aber nach hinten kleiner (gleicher Maßstab am unteren Rand)
+function perspectiveFloor(T, W, H, zoom, tilt) {
+  const tc = new OffscreenCanvas(T.width, T.height), tcx = tc.getContext('2d', { willReadFrequently: true });
+  tcx.drawImage(T, 0, 0); const td = tcx.getImageData(0, 0, T.width, T.height).data, tw = T.width, th = T.height;
+  const cover = Math.max(W / tw, H / th) * zoom, f = 0.7515 * Math.max(W, H), cx = W / 2, cy = H / 2;
+  const c = Math.cos(tilt), s = Math.sin(tilt), by = H - 1 - cy, k = by * s + f * c, vb = (by * c - f * s) / k * k;
+  const mir = (v, n) => { v = Math.abs(v) % (2 * n - 2); return v >= n - 1 ? 2 * n - 2 - v : v; };
+  const out = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) {
+    const Y = y - cy, rz = Math.max(Y * s + f * c, 1e-3), ty = mir(th / 2 + ((Y * c - f * s) / rz * k - vb + by) / cover, th);
+    const y0 = ty | 0, y1 = Math.min(th - 1, y0 + 1), wy = ty - y0;
+    for (let x = 0; x < W; x++) {
+      const tx = mir(tw / 2 + (x - cx) / rz * k / cover, tw), x0 = tx | 0, x1 = Math.min(tw - 1, x0 + 1), wx = tx - x0, p = (y * W + x) * 4;
+      for (let ch = 0; ch < 3; ch++) {
+        const A = td[(y0 * tw + x0) * 4 + ch], B = td[(y0 * tw + x1) * 4 + ch], C = td[(y1 * tw + x0) * 4 + ch], D = td[(y1 * tw + x1) * 4 + ch];
+        out[p + ch] = (A * (1 - wx) + B * wx) * (1 - wy) + (C * (1 - wx) + D * wx) * wy;
+      }
+    }
+  }
+  return out;
+}
+// Nahaufnahme: nur gerade auf 3:4 zuschneiden und leicht aufhellen, Hintergrund bleibt
+async function closeupResult(px, W, H, t0) {
+  let cw = W, ch = H, ox = 0, oy = 0;
+  if (W / H > 3 / 4) { cw = Math.round(H * 3 / 4); ox = (W - cw) >> 1; } else { ch = Math.round(W * 4 / 3); oy = (H - ch) >> 1; }
+  const lut = new Uint8ClampedArray(256); for (let v = 0; v < 256; v++) lut[v] = Math.pow(v / 255, 0.95) * 255;
+  const c = new OffscreenCanvas(cw, ch), x = c.getContext('2d'), o = x.createImageData(cw, ch), d = o.data;
+  for (let y = 0; y < ch; y++) for (let k = 0; k < cw; k++) { const p = ((y + oy) * W + k + ox) * 4, q = (y * cw + k) * 4; d[q] = lut[px[p]]; d[q + 1] = lut[px[p + 1]]; d[q + 2] = lut[px[p + 2]]; d[q + 3] = 255; }
+  x.putImageData(o, 0, 0);
+  return { blob: await c.convertToBlob({ type: 'image/jpeg', quality: 0.92 }), ms: Math.round(performance.now() - t0), kept: true };
+}
+// Kleine Löcher im Umriss (vom Boden umschlossen, winzig): zum Artikel zählen und mit Stofffarbe füllen statt mit altem Boden
+function holeFill(px, a, W, H) {
+  const s = Math.min(1, 480 / Math.max(W, H)), w = Math.max(8, Math.round(W * s)), h = Math.max(8, Math.round(H * s)), n = w * h;
+  const am = resize(a, W, H, w, h), lab = new Uint8Array(n), hole = new Float32Array(n); let fg = 0, nh = 0;
+  for (let i = 0; i < n; i++) if (am[i] > 0.5) fg++;
+  const maxHole = 0.004 * fg;
+  for (let i0 = 0; i0 < n; i0++) {
+    if (am[i0] > 0.5 || lab[i0]) continue;
+    const comp = [i0]; lab[i0] = 1; let border = false;
+    for (let k = 0; k < comp.length; k++) { const q = comp[k], x = q % w, y = (q / w) | 0; if (x === 0 || y === 0 || x === w - 1 || y === h - 1) border = true;
+      for (const v of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, y > 0 ? q - w : -1, y < h - 1 ? q + w : -1]) if (v >= 0 && !lab[v] && am[v] <= 0.5) { lab[v] = 1; comp.push(v); } }
+    if (!border && comp.length <= maxHole) { for (const q of comp) hole[q] = 1; nh += comp.length; }
+  }
+  if (!nh) return;
+  const wt = new Float32Array(n); for (let i = 0; i < n; i++) wt[i] = am[i] > 0.9 && !hole[i] ? 1 : 0;
+  const col = [0, 1, 2].map((c) => { const t = new Float32Array(W * H); for (let i = 0; i < t.length; i++) t[i] = px[i * 4 + c]; return resize(fillNaN(nconv(resize(t, W, H, w, h), wt, w, h, Math.sqrt(n) * 0.01), 128), w, h, W, H); });
+  const HF = resize(gauss(hole, w, h, 0.7), w, h, W, H);
+  for (let i = 0; i < W * H; i++) if (HF[i] > 0.05) {
+    const t = Math.min(1, HF[i] * 1.5);
+    for (let c = 0; c < 3; c++) px[i * 4 + c] = px[i * 4 + c] * (1 - t) + col[c][i] * t;
+    if (HF[i] > 0.3) a[i] = Math.max(a[i], Math.min(1, HF[i] * 2));
+  }
+}
+
 /* ---------- Hauptablauf ---------- */
 async function run(blob, opts) {
   const t0 = performance.now();
@@ -474,6 +590,13 @@ async function run(blob, opts) {
 
   // 1·) Artikel über Farbe vervollständigen
   { const g = growSeg(px, W, H, I, D, a, opts.seeds, opts.paint); if (g) for (let i = 0; i < N; i++) if (g[i] > a[i]) a[i] = g[i]; }
+
+  // 1·b) Artikel füllt fast das Bild (z. B. Hose angeschnitten): U2Net erkennt die Form nur schwach, der Rest verwirft sie.
+  //      Bleibt viel weniger übrig als U2Net sieht, dessen Form nehmen.
+  if (!opts.force) {
+    let nu = 0, na = 0; for (let i = 0; i < N; i++) { if (CU[i] > 0.35) nu++; if (a[i] > 0.5) na++; }
+    if (nu > N * 0.15 && na < nu * 0.6) for (let i = 0; i < N; i++) { let v = (CU[i] - 0.25) / 0.2; v = v < 0 ? 0 : v > 1 ? 1 : v; if (v > a[i]) a[i] = v; }
+  }
 
   // 1a) Kleine Einbuchtungen am Rand schließen (z. B. Lederpatch am Bund, Etiketten in Bodenfarbe)
   {
@@ -537,7 +660,26 @@ async function run(blob, opts) {
       // Angeschnittene Nahaufnahme: Artikel über Farben finden (was in der Bildmitte liegt, aber kaum am Rand)
       const cs = colorSeg(px, W, H, I, D);
       if (cs) a.set(cs);
-      else return { blob, ms: Math.round(performance.now() - t0), kept: true };
+      else if (opts.nahaufnahme === false) return { blob, ms: Math.round(performance.now() - t0), kept: true };
+      else return closeupResult(px, W, H, t0);
+    }
+  }
+
+  // 1b··) Nahaufnahme erkennen: Was als "Boden" gilt, hat dieselbe Farbe wie der Artikel (z. B. Patch oder Etikett auf Jeans,
+  //       der Stoff drumherum würde sonst zu Beton). Dann nur gerade zuschneiden und leicht aufhellen.
+  if (!opts.force && opts.nahErkennen !== false) {
+    const s = Math.min(1, 200 / Math.max(W, H)), w = Math.max(8, Math.round(W * s)), h = Math.max(8, Math.round(H * s)), n = w * h;
+    const am = resize(a, W, H, w, h), ch = [0, 1, 2].map((c) => { const t = new Float32Array(N); for (let i = 0; i < N; i++) t[i] = px[i * 4 + c]; return resize(t, W, H, w, h); });
+    const cb = new Float32Array(n), cr = new Float32Array(n), ly = new Float32Array(n);
+    let sb = 0, sr = 0, sb2 = 0, sr2 = 0, ng = 0, nbg = 0;
+    for (let i = 0; i < n; i++) { const y = 0.299 * ch[0][i] + 0.587 * ch[1][i] + 0.114 * ch[2][i]; ly[i] = y; cb[i] = (ch[2][i] - y) * 0.564; cr[i] = (ch[0][i] - y) * 0.713;
+      if (am[i] > 0.9 && y > 35) { sb += cb[i]; sr += cr[i]; sb2 += cb[i] * cb[i]; sr2 += cr[i] * cr[i]; ng++; } if (am[i] < 0.1) nbg++; }
+    if (ng > n * 0.02 && nbg > n * 0.15) {
+      const mb = sb / ng, mr = sr / ng, tb = Math.max(5, 1.5 * Math.sqrt(Math.max(0, sb2 / ng - mb * mb))), tr = Math.max(5, 1.5 * Math.sqrt(Math.max(0, sr2 / ng - mr * mr)));
+      const colorful = Math.hypot(mb, mr) > 10;   // nur bei farbigem Stoff (z. B. blau): grauer Artikel auf grauem Boden ist keine Nahaufnahme
+      let sim = 0; for (let i = 0; i < n; i++) if (am[i] < 0.1 && Math.abs(cb[i] - mb) < tb && Math.abs(cr[i] - mr) < tr) sim++;
+      DBG.nah = { sim: +(sim / nbg).toFixed(3), bg: +(nbg / n).toFixed(3), colorful, mb: +mb.toFixed(1), mr: +mr.toFixed(1) };
+      if (colorful && (sim / nbg > NAH_SIM || (nbg / n > 0.85 && sim / nbg > 0.2))) return closeupResult(px, W, H, t0);
     }
   }
 
@@ -580,6 +722,28 @@ async function run(blob, opts) {
   // 1d) Bodenreste (Parkett zwischen den Beinen o. Ä.) entfernen, nicht bei "Trotzdem tauschen"/Korrigieren
   if (!opts.force) { const R = floorSweep(px, W, H, a); if (R) for (let i = 0; i < N; i++) if (R[i] > 0.05) a[i] *= Math.max(0, 1 - R[i] * 1.8); }
 
+  // 1d·) Finger/Hand, die den Artikel hält, behalten: das Freistellen schneidet sie sonst oft ab.
+  //      Hautfarbene Fläche, die vom Bildrand kommt und den Artikel berührt (große beige Fliesenböden sind zu groß und zählen nicht).
+  if (opts.hand !== false && !opts.removeSkin) {
+    const hs = Math.min(1, 320 / Math.max(W, H)), hw = Math.max(8, Math.round(W * hs)), hh = Math.max(8, Math.round(H * hs)), hn = hw * hh;
+    const cr = [0, 1, 2].map((c) => { const t = new Float32Array(N); for (let i = 0; i < N; i++) t[i] = px[i * 4 + c]; return resize(t, W, H, hw, hh); });
+    const am = resize(a, W, H, hw, hh), fg = new Float32Array(hn); for (let i = 0; i < hn; i++) fg[i] = am[i] > 0.5 ? 1 : 0;
+    const adj = gauss(fg, hw, hh, 1.5), sk = new Uint8Array(hn);
+    for (let i = 0; i < hn; i++) {
+      const R0 = cr[0][i], G0 = cr[1][i], B0 = cr[2][i], Y = 0.299 * R0 + 0.587 * G0 + 0.114 * B0, Cb = 128 + (B0 - Y) * 0.564, Cr = 128 + (R0 - Y) * 0.713;
+      if (Y > 50 && Cr >= 140 && Cr <= 180 && Cb >= 80 && Cb <= 130 && R0 > G0 && R0 - B0 > 20) sk[i] = 1;
+    }
+    const seen = new Uint8Array(hn), keep = new Float32Array(hn); let nk = 0;
+    for (let i0 = 0; i0 < hn; i0++) {
+      if (!sk[i0] || seen[i0]) continue;
+      const comp = [i0]; seen[i0] = 1; let border = false, touch = false, inA = 0;
+      for (let k = 0; k < comp.length; k++) { const q = comp[k], x = q % hw, y = (q / hw) | 0; if (x === 0 || y === 0 || x === hw - 1 || y === hh - 1) border = true; if (adj[q] > 0.05) touch = true; if (fg[q]) inA++;
+        for (const v of [x > 0 ? q - 1 : -1, x < hw - 1 ? q + 1 : -1, y > 0 ? q - hw : -1, y < hh - 1 ? q + hw : -1]) if (v >= 0 && sk[v] && !seen[v]) { seen[v] = 1; comp.push(v); } }
+      if (border && touch && comp.length > hn * 0.0008 && comp.length < hn * 0.08 && inA < comp.length * 0.95) { for (const q of comp) keep[q] = 1; nk += comp.length; }
+    }
+    if (nk) { const K = resize(gauss(keep, hw, hh, 0.8), hw, hh, W, H); for (let i = 0; i < N; i++) if (K[i] > 0.15) a[i] = Math.max(a[i], Math.min(1, K[i] * 1.6)); }
+  }
+
   // 1c) Vom Nutzer weggemalte Stellen sind sicher Boden
   { const del = (opts.paint || []).filter((s) => s.m === 'del' && s.pts && s.pts.length);
     if (del.length) {
@@ -588,6 +752,35 @@ async function run(blob, opts) {
       const F = resize(gauss(df, qw, qh, Math.max(1, Math.sqrt(qw * qh) * 0.003)), qw, qh, W, H);
       for (let i = 0; i < N; i++) if (F[i] > 0.02) a[i] *= Math.max(0, 1 - F[i] * 1.6);
     } }
+
+  // 1f) Lose Teile am Bildrand (Pappe, Kabel, Fliesenstück), die nicht am Artikel hängen, werden Beton
+  if (!opts.force && opts.reste !== false) {
+    const s = Math.min(1, 400 / Math.max(W, H)), w = Math.max(8, Math.round(W * s)), h = Math.max(8, Math.round(H * s)), n = w * h;
+    const am = resize(a, W, H, w, h), lab = new Int32Array(n).fill(-1), comps = [];
+    for (let i0 = 0; i0 < n; i0++) {
+      if (am[i0] <= 0.5 || lab[i0] >= 0) continue;
+      const id = comps.length, st = [i0]; lab[i0] = id; let c = 0, border = false;
+      while (st.length) { const q = st.pop(); c++; const x = q % w, y = (q / w) | 0; if (x === 0 || y === 0 || x === w - 1 || y === h - 1) border = true;
+        for (const v of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, y > 0 ? q - w : -1, y < h - 1 ? q + w : -1]) if (v >= 0 && am[v] > 0.5 && lab[v] < 0) { lab[v] = id; st.push(v); } }
+      comps.push({ c, border, sb: 0, sr: 0 });
+    }
+    // Farbe je Teil: nur Teile, die anders aussehen als der Artikel (z. B. beige Pappe neben blauer Jeans), fliegen raus
+    const ch = [0, 1, 2].map((c) => { const t = new Float32Array(N); for (let i = 0; i < N; i++) t[i] = px[i * 4 + c]; return resize(t, W, H, w, h); });
+    for (let i = 0; i < n; i++) if (lab[i] >= 0) { const o = comps[lab[i]], y = 0.299 * ch[0][i] + 0.587 * ch[1][i] + 0.114 * ch[2][i]; o.sb += (ch[2][i] - y) * 0.564; o.sr += (ch[0][i] - y) * 0.713; }
+    const big = Math.max(0, ...comps.map((o) => o.c)), B = comps.find((o) => o.c === big);
+    const far = (o) => B && Math.hypot(o.sb / o.c - B.sb / B.c, o.sr / o.c - B.sr / B.c) > 10;
+    const drop = comps.map((o) => o.c < big * 0.25 && o.c > n * 0.0005 && (o.border || o.c < n * 0.003) && far(o));
+    let dropped = 0, fgAll = 0; comps.forEach((o, k) => { fgAll += o.c; if (drop[k]) dropped += o.c; });
+    if (dropped && dropped < fgAll * 0.15) {
+      const R = new Float32Array(n); for (let i = 0; i < n; i++) if (lab[i] >= 0 && drop[lab[i]]) R[i] = 1;
+      const Rf = resize(gauss(R, w, h, 1), w, h, W, H);
+      for (let i = 0; i < N; i++) if (Rf[i] > 0.05) a[i] *= Math.max(0, 1 - Rf[i] * 2);
+      DBG.reste = drop.filter(Boolean).length;
+    }
+  }
+
+  // 1e) Kleine Löcher im Umriss mit Stoff füllen (aus der PC-Version)
+  if (!opts.force && opts.loecher !== false) holeFill(px, a, W, H);
 
   // 2) Kleine Arbeitsauflösung für Licht, Schatten und Bodenfarbe
   const ss = Math.min(1, 600 / Math.max(W, H)), sw = Math.max(8, Math.round(W * ss)), sh = Math.max(8, Math.round(H * ss)), sn = sw * sh, sd = Math.sqrt(sn);
@@ -664,13 +857,38 @@ async function run(blob, opts) {
   }
 
   // 3) Beton vorbereiten
-  const T = await loadTex(opts.boden || 'hell');
+  const T = await loadTex(opts.boden || 'neu');
   const zoom = opts.nah ? 1.8 : 1;
-  const tc = new OffscreenCanvas(W, H), tx = tc.getContext('2d', { willReadFrequently: true });
-  const cover = Math.max(W / T.width, H / T.height) * zoom;
-  const tw = W / cover, th = H / cover;
-  tx.drawImage(T, (T.width - tw) / 2, (T.height - th) / 2, tw, th, 0, 0, W, H);
-  const tp = tx.getImageData(0, 0, W, H).data;
+  // Perspektive aus den Bodenfugen (aus der PC-Version); ohne erkennbare Fugen flach wie bisher
+  const tilt = opts.perspektive === false ? 0 : floorTilt(I, a, W, H);
+  let tp;
+  if (tilt) tp = perspectiveFloor(T, W, H, zoom, tilt);
+  else {
+    const tc = new OffscreenCanvas(W, H), tx = tc.getContext('2d', { willReadFrequently: true });
+    const cover = Math.max(W / T.width, H / T.height) * zoom;
+    const tw = W / cover, th = H / cover;
+    tx.drawImage(T, (T.width - tw) / 2, (T.height - th) / 2, tw, th, 0, 0, W, H);
+    tp = tx.getImageData(0, 0, W, H).data;
+  }
+
+  // Retusche (aus der PC-Version): leicht aufhellen, etwas weniger Sättigung, rote Hände auf blauen Artikeln dämpfen, leicht schärfen
+  const RET = opts.retusche !== false;
+  let Yb = null, skinF = null;
+  const G93 = new Float32Array(1021); for (let v = 0; v < 1021; v++) G93[v] = Math.pow(v / 1020, 0.93) * 255;
+  if (RET) {
+    const Y = new Float32Array(N); for (let i = 0; i < N; i++) Y[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+    Yb = gauss(Y, W, H, 1.5);
+    const hue = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return -1;
+      const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
+    let nb = 0, ni = 0;
+    for (let i = 0; i < N; i += 5) if (a[i] > 0.5) { ni++; const h = hue(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]); if (h >= 180 && h <= 260) nb++; }
+    if (opts.handGrau && ni && nb / ni > 0.4) {   // nur auf Wunsch: hautfarbene (rote) Stellen entsättigen (färbt sonst Finger und Kupfernieten grau)
+      const sk = new Float32Array(N);
+      for (let i = 0; i < N; i++) { const r = px[i * 4] / 255, g = px[i * 4 + 1] / 255, b = px[i * 4 + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), L = (mx + mn) / 2, S = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * L - 1)), h = hue(r, g, b);
+        if (h >= 0 && (h < 30 || h > 340) && S > 0.25) sk[i] = 1; }
+      skinF = gauss(sk, W, H, 3);
+    }
+  }
 
   // 4) Zusammensetzen
   const out = img.data;
@@ -691,6 +909,12 @@ async function run(blob, opts) {
           if (al < 0.3) { const t = al / 0.3; r = r * t + px[p] * (1 - t); g = g * t + px[p + 1] * (1 - t); b = b * t + px[p + 2] * (1 - t); }
         }
         r *= kr; g *= kg; b *= kb;
+        if (RET) {
+          r = G93[Math.max(0, Math.min(1020, Math.round(r * 4)))]; g = G93[Math.max(0, Math.min(1020, Math.round(g * 4)))]; b = G93[Math.max(0, Math.min(1020, Math.round(b * 4)))];
+          const L = (Math.max(r, g, b) + Math.min(r, g, b)) / 2, k = 0.92 * (skinF ? 1 - 0.4 * skinF[i] : 1);
+          r = L + (r - L) * k; g = L + (g - L) * k; b = L + (b - L) * k;
+          const d = 0.35 * (0.299 * px[p] + 0.587 * px[p + 1] + 0.114 * px[p + 2] - Yb[i]); r += d; g += d; b += d;
+        }
         // Holz-Widerschein am Rand: Farbton zum Inneren ziehen, Helligkeit behalten
         const bd = Math.min(1, band[i] * 2.2);
         if (bd > 0.02) {
@@ -730,8 +954,8 @@ self.onmessage = (e) => {
       try {
         if (loading) await loading;
         if (!sessions) throw new Error('KI nicht geladen');
-        const r = await run(d.blob, d.opts || {});
-        post({ type: 'done', id: d.id, blob: r.blob, ms: r.ms, kept: !!r.kept });
+        DBG = {}; const r = await run(d.blob, d.opts || {});
+        post({ type: 'done', id: d.id, blob: r.blob, ms: r.ms, kept: !!r.kept, dbg: DBG });
       } catch (err) { post({ type: 'error', id: d.id, message: String(err && err.message || err) }); }
     });
   }

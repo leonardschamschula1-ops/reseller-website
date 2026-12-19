@@ -411,6 +411,17 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .card .st{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.72);color:#fff;font-size:13px;padding:4px 10px;border-radius:999px}
 .card .ft{display:flex;flex-wrap:wrap;gap:6px;padding:10px;align-items:center}
 .card .ft .nm{flex:1;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .kibox{display:flex;flex-direction:column;gap:8px;padding:0 10px 12px}
+.card .kibox textarea{width:100%;box-sizing:border-box;min-height:58px;resize:vertical;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:9px 11px;font:14px/1.4 Inter,sans-serif}
+.card .kibox .toggle{font-size:13px}
+.card .kibox .kimsg{font-size:13px;line-height:1.4;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+.card .kibox .kimsg.err{border-color:#7f2d2d;color:#fca5a5}
+.card .kibox .acts{display:flex;flex-direction:row;justify-content:flex-start;gap:6px;flex-wrap:wrap}
+.card .ft .btn.on{outline:2px solid var(--blue2);outline-offset:-2px}
+.refs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 8px}
+.refs .rf{position:relative;width:58px;height:78px;border-radius:10px;background:var(--soft) center/cover no-repeat;border:1px solid var(--line)}
+.refs .rf button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:0;background:#0b0f18;color:#fff;font-size:13px;line-height:22px;padding:0;cursor:pointer}
+.refs .add{width:58px;height:78px;border-radius:10px;border:1px dashed var(--line);background:transparent;color:var(--mute);font-size:22px;cursor:pointer}
 .desc{grid-column:1/-1;border:1px solid var(--line);border-radius:18px;padding:18px 20px;background:var(--soft)}
 .desc .hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .desc .hd b{font:700 18px "Space Grotesk",sans-serif}
@@ -596,7 +607,7 @@ html[data-theme=light] .lo-v.ja{color:#16a34a}html[data-theme=light] .lo-v.ha{co
           <span class="pi">L 68 · B 55 · Ä 62<br>EK 12 € + 4,50 € Versand</span></li>
         <li><b>3. Alles auf einmal hochladen</b>
           Alle Fotos von einem Artikel zusammen reinziehen, auch als ZIP. Daraus wird ein Artikel.
-          <ul><li>Die KI schreibt die Beschreibung mit Maßen</li><li>Einkauf und Versand landen in der Artikelliste</li><li>Der Post-it kommt nicht in die Beschreibung und nicht in den Download</li><li>Was fehlt, steht als __ da</li></ul></li>
+          <ul><li>Die KI schreibt die Beschreibung mit Maßen</li><li>Einkauf und Versand landen in der Artikelliste</li><li>Der Post-it (weiß oder gelb) wird erkannt und kommt nicht in die Beschreibung und nicht in den Download. Falls nicht: beim Foto auf „Post-it“ tippen</li><li>Passt etwas am fertigen Foto nicht, tipp auf „KI ändern“ und schreib, was anders sein soll</li><li>Was fehlt, steht als __ da</li></ul></li>
       </ol>
     </details>
     <div class="fhero">
@@ -614,9 +625,7 @@ html[data-theme=light] .lo-v.ja{color:#16a34a}html[data-theme=light] .lo-v.ha{co
         <div class="opt">
           <div class="k">Boden</div>
           <div class="sw" id="boden">
-            <button data-v="hell" aria-pressed="true" aria-label="Beton hell"><span>Hell</span></button>
-            <button data-v="mittel" aria-pressed="false" aria-label="Beton mittel"><span>Mittel</span></button>
-            <button data-v="dunkel" aria-pressed="false" aria-label="Beton dunkel"><span>Dunkel</span></button>
+            <button data-v="neu" aria-pressed="true" aria-label="Beton hellgrau, fein"><span>Hellgrau</span></button>
             <button data-v="hell2" aria-pressed="false" aria-label="Beton hell, mehr Struktur"><span>Hell rau</span></button>
             <button data-v="mittel2" aria-pressed="false" aria-label="Beton mittel, mehr Struktur"><span>Mittel rau</span></button>
             <button data-v="dunkel2" aria-pressed="false" aria-label="Beton dunkel, mehr Struktur"><span>Dunkel rau</span></button>
@@ -635,6 +644,15 @@ html[data-theme=light] .lo-v.ja{color:#16a34a}html[data-theme=light] .lo-v.ha{co
           <label class="toggle"><input type="checkbox" id="neutral" checked> Gelbstich entfernen</label>
           <label class="toggle"><input type="checkbox" id="autoDesc" checked> Danach Beschreibung schreiben</label>
           <label class="toggle"><input type="checkbox" id="addItem" checked> Zu Artikeln hinzufügen</label>
+          <label class="toggle"><input type="checkbox" id="meinLook"> Meine üblichen Korrekturen automatisch anwenden</label>
+          <div class="note" id="lernInfo"></div>
+        </div>
+        <div class="opt" style="margin-top:12px">
+          <div class="k">Referenzfotos (dein Look)</div>
+          <div class="refs" id="refs"></div>
+          <input type="file" id="refFile" accept="image/*" multiple hidden>
+          <label class="toggle"><input type="checkbox" id="refOn" checked> Helligkeit und Farbe an die Referenz angleichen</label>
+          <div class="note">Ohne eigene Fotos gilt der Look eurer Levi's-Anzeigen auf Vinted.</div>
         </div>
         <p class="note">Der Boden wird auf deinem Gerät getauscht. Nur für die Beschreibung schaut sich die KI die Fotos an. Neue Einstellungen gelten für neue Fotos, oder tippe bei einem Foto auf „Neu“.</p>
       </div>
@@ -642,6 +660,7 @@ html[data-theme=light] .lo-v.ja{color:#16a34a}html[data-theme=light] .lo-v.ha{co
     <div class="gtools" id="gtools" hidden>
       <strong id="gCount"></strong><span class="sp"></span>
       <button class="btn pri" id="genBtn" type="button" hidden>Generieren</button>
+      <button class="btn small ghost" id="kiCheckBtn" type="button" title="Die KI schaut jedes fertige Foto mit einer Checkliste an und korrigiert Fehler (eine KI-Anfrage pro Foto)">KI prüft alle</button>
       <button class="btn small ghost" id="clearBtn">Liste leeren</button>
       <button class="btn small mint" id="zipBtn">Alle als ZIP laden</button>
     </div>
@@ -1511,10 +1530,12 @@ async function markInfo() { try { await col.doc('_info').set({ v: 1, seit: today
 const BASE = new URL('.', location.href).href;
 let worker = null, kiReady = false, photos = [], seq = 0;
 const MOBIL = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
-const opts = { boden: 'hell', schatten: 1, maxs: MOBIL ? 1600 : 2400 };
+const opts = { boden: 'neu', schatten: 1, maxs: MOBIL ? 1600 : 2400 };
+try { const v = localStorage.getItem('fotoBoden'); if (v && document.querySelector(`#boden button[data-v="${v}"]`)) opts.boden = v; } catch (e) {}
+$$('#boden button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.v === opts.boden));
 // Beton-Vorschau als blob laden (Bilder anderer Herkunft sind gesperrt)
 $$('#boden button').forEach(async (b) => { try { const r = await fetch('beton/' + b.dataset.v + '.jpg'); b.style.backgroundImage = `url(${URL.createObjectURL(await r.blob())})`; } catch (e) {} });
-$('#boden').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; opts.boden = b.dataset.v; $$('#boden button').forEach((x) => x.setAttribute('aria-pressed', x === b)); });
+$('#boden').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; opts.boden = b.dataset.v; try { localStorage.setItem('fotoBoden', opts.boden); } catch (er) {} $$('#boden button').forEach((x) => x.setAttribute('aria-pressed', x === b)); });
 $('#schatten').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; opts.schatten = +b.dataset.v; $$('#schatten button').forEach((x) => x.setAttribute('aria-pressed', x === b)); });
 
 async function ensureWorker() {
@@ -1540,9 +1561,10 @@ function onWorker(e) {
   } else if (d.type === 'done' || d.type === 'error') {
     const p = photos.find((x) => x.id === d.id); if (!p) return;
     clearInterval(p.tick);
-    if (d.type === 'done') { const oldU = p.orig ? p.beton && p.beton.url : p.outUrl; if (oldU && oldU !== p.inUrl) URL.revokeObjectURL(oldU); p.beton = null; p.out = d.blob; p.outUrl = URL.createObjectURL(d.blob); p.state = 'done'; p.ms = d.ms; p.kept = !!d.kept; p.orig = false; }
+    if (d.type === 'done') { const oldU = p.orig ? p.beton && p.beton.url : p.outUrl; if (oldU && oldU !== p.inUrl) URL.revokeObjectURL(oldU); p.beton = null; p.dbg = d.dbg; p.base = d.blob; p.out = d.blob; p.outUrl = URL.createObjectURL(d.blob); p.state = 'done'; p.ms = d.ms; p.kept = !!d.kept; p.orig = false; }
     else { p.state = 'error'; p.err = d.message; }
     if (p.zettel) zettelDone(p);
+    else if (d.type === 'done' && (hasAdj(p.adj) || refAktiv())) reAdj(p);
     drawCard(p); next(); checkBatch(p.batch);
     const b = batches.find((x) => x.id === p.batch);
     if (d.type === 'done' && b && b.thumbPid === p.id && b.itemId) { b.thumbPid = null; const it = items.find((x) => x.id === b.itemId); if (it) makeThumb(p.out).then((t) => { if (t) saveItem({ ...it, thumb: t }); }); }
@@ -1577,9 +1599,77 @@ async function addFiles(list) {
   for (const f of files) {
     const p = { id: 'p' + (++seq), batch: b.id, file: f, name: f.name, inUrl: URL.createObjectURL(f), state: 'staged', opts: null };
     photos.push(p); $('#gal').insertAdjacentHTML('beforeend', `<div class="card" id="${p.id}"></div>`); drawCard(p);
-    gelbAnteil(f).then((v) => { p.maybeZ = v > 0.06; });
+    zettelErkennen(f).then((z) => { p.maybeZ = z; p.zAuto = z; applyZ(p); });
   }
   updTools(); toast('Fotos sind drin. Stell alles ein und tipp auf „Generieren“.'); $('#genBtn').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+// Post-it/Zettel erkennen: helles Papier (weiß oder gelb), fast rechteckig, mit Schrift drauf, ganz im Bild
+function zettelPixel(d, w, h) {
+  const n = w * h, v = new Float32Array(n), paper = new Uint8Array(n);
+  for (let i = 0; i < n; i++) v[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
+  const hi = Float32Array.from(v).sort()[Math.min(n - 1, Math.floor(n * 0.99))];
+  for (let i = 0; i < n; i++) {
+    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], c = Math.max(r, g, b) - Math.min(r, g, b);
+    const gelb = r > 170 && g > 160 && r - b > 45 && g - b > 35 && Math.abs(r - g) < 45;
+    paper[i] = v[i] > Math.max(140, hi - 40) && (c < 40 || gelb) ? 1 : 0;
+  }
+  const morph = (m, grow) => { const o = new Uint8Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x;
+    const nb = [m[i], x > 0 ? m[i - 1] : 0, x < w - 1 ? m[i + 1] : 0, y > 0 ? m[i - w] : 0, y < h - 1 ? m[i + w] : 0];
+    o[i] = grow ? (nb.some((q) => q) ? 1 : 0) : (nb.every((q) => q) ? 1 : 0); } return o; };
+  for (const it of [2, 3, 4]) {
+    let m = paper; for (let k = 0; k < it; k++) m = morph(m, false); for (let k = 0; k < it; k++) m = morph(m, true);
+    const lab = new Int32Array(n).fill(-1);
+    for (let i0 = 0; i0 < n; i0++) {
+      if (!m[i0] || lab[i0] >= 0) continue;
+      const comp = [i0]; lab[i0] = i0; let border = false;
+      for (let k = 0; k < comp.length; k++) { const q = comp[k], x = q % w, y = (q / w) | 0; if (x === 0 || y === 0 || x === w - 1 || y === h - 1) border = true;
+        for (const u of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, y > 0 ? q - w : -1, y < h - 1 ? q + w : -1]) if (u >= 0 && m[u] && lab[u] < 0) { lab[u] = i0; comp.push(u); } }
+      const A = comp.length / n; if (border || A < 0.02 || A > 0.6) continue;
+      // Konvexe Hülle (Monotone Chain)
+      const P = comp.map((q) => [q % w, (q / w) | 0]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      const lo = [], up = [];
+      for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+      for (let k = P.length - 1; k >= 0; k--) { const p = P[k]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+      const hull = lo.slice(0, -1).concat(up.slice(0, -1)); if (hull.length < 3) continue;
+      let ha = 0; for (let k = 0; k < hull.length; k++) { const a = hull[k], b = hull[(k + 1) % hull.length]; ha += a[0] * b[1] - b[0] * a[1]; } ha = Math.abs(ha) / 2 + 1;
+      // Kleinstes umschließendes Rechteck (eine Seite liegt auf einer Hüllkante)
+      let ra = Infinity, asp = 0;
+      for (let k = 0; k < hull.length; k++) { const a = hull[k], b = hull[(k + 1) % hull.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!L) continue;
+        const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L; let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (const p of hull) { const s = p[0] * ux + p[1] * uy, t = -p[0] * uy + p[1] * ux; if (s < x0) x0 = s; if (s > x1) x1 = s; if (t < y0) y0 = t; if (t > y1) y1 = t; }
+        const rw = x1 - x0, rh = y1 - y0; if (rw * rh < ra) { ra = rw * rh; asp = Math.min(rw, rh) / Math.max(rw, rh); } }
+      // Pixel in der Hülle: wie dicht ist das Papier, wie viel Schrift
+      let inH = 0, ink = 0, bx0 = w, bx1 = 0, by0 = h, by1 = 0;
+      for (const p of hull) { if (p[0] < bx0) bx0 = p[0]; if (p[0] > bx1) bx1 = p[0]; if (p[1] < by0) by0 = p[1]; if (p[1] > by1) by1 = p[1]; }
+      // Rand um die Hülle: Papier muss deutlich heller sein als das, worauf es liegt (helle Fliese neben Fliese zählt nicht)
+      let rs = 0, rn = 0, ps = 0; for (const q of comp) ps += v[q];
+      for (let y = Math.max(0, by0 - 4); y <= Math.min(h - 1, by1 + 4); y++) for (let x = Math.max(0, bx0 - 4); x <= Math.min(w - 1, bx1 + 4); x++) {
+        let ins = true; for (let k = 0; k < hull.length; k++) { const a = hull[k], b = hull[(k + 1) % hull.length]; if (cr(a, b, [x, y]) < 0) { ins = false; break; } }
+        if (!ins) { if (x < bx0 || x > bx1 || y < by0 || y > by1) { rs += v[y * w + x]; rn++; } continue; }
+        inH++; if (v[y * w + x] < hi - 80) ink++; }
+      const dens = comp.length / Math.max(1, inH), inkF = ink / Math.max(1, inH), cont = ps / comp.length - rs / Math.max(1, rn);
+      if (cont > 50 && ha / ra > 0.85 && dens > 0.6 && inkF > 0.01 && inkF < 0.35 && asp > 0.4) return true;
+    }
+  }
+  return false;
+}
+async function zettelErkennen(f) {
+  try {
+    const bm = await createImageBitmap(f, { imageOrientation: 'from-image' }), sc = 160 / Math.max(bm.width, bm.height);
+    const c = document.createElement('canvas'); c.width = Math.max(8, Math.round(bm.width * sc)); c.height = Math.max(8, Math.round(bm.height * sc));
+    const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(bm, 0, 0, c.width, c.height); bm.close && bm.close();
+    return zettelPixel(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+  } catch (e) { return false; }
+}
+// Ist das Foto der Post-it? Handmarkierung gewinnt, sonst eigene Erkennung oder die KI der Beschreibung
+function applyZ(p) {
+  const z = p.zMan != null ? p.zMan : !!(p.zAuto || p.zKi);
+  if (z === !!p.zettel) return;
+  p.zettel = z;
+  if (z) { if (p.state === 'wait' || p.state === 'done') zettelDone(p); if (p.state === 'run') p.zLate = true; }
+  else if (p.state === 'done' && !p.outUrl) { p.state = p.opts ? 'wait' : 'staged'; if (p.state === 'wait' && !busy) next(); }
+  drawCard(p); updTools();
 }
 // Anteil gelber Fläche (Post-it) auf einem kleinen Vorschaubild
 async function gelbAnteil(f) {
@@ -1592,8 +1682,8 @@ function drawCard(p) {
   const el = document.getElementById(p.id); if (!el) return;
   const st = p.state === 'staged' ? 'Bereit' : p.state === 'wait' ? 'Wartet' : p.state === 'run' ? `Wird bearbeitet · ${Math.round((Date.now() - p.t0) / 1000)} s` : p.state === 'error' ? 'Fehler' : '';
   el.className = 'card' + (p.state === 'done' ? ' done' : '') + (p.fix ? ' fixing' + (p.fix.view === 'res' ? ' vres' : '') : '');
-  if (p.zettel && p.state === 'done') { el.className = 'card done zcard'; el.innerHTML = `<div class="im"><img src="${p.inUrl}" alt="Post-it"><span class="zt">Post-it · nur zur Info, wird nicht bearbeitet und nicht geladen</span></div><div class="ft"><span class="nm">${esc(p.name)}</span></div>`; return; }
-  el.innerHTML = `<div class="im" style="--cut:${p.cut ?? 50}%"><img src="${p.inUrl}" alt="">${p.outUrl ? `<img class="after" src="${p.outUrl}" alt="">` : ''}<div class="line"></div><span class="tag" style="left:10px">Vorher</span><span class="tag" style="right:10px">Nachher</span><button class="knob" data-knob="${p.id}" aria-label="Vorher/Nachher verschieben" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p.cut ?? 50)}">‹›</button>${st ? `<span class="st">${esc(st)}</span>` : ''}${p.fix ? `<canvas class="pc"></canvas><span class="fixhint">${p.fix.mode === 'del' ? 'Mal rot über das, was weg soll (z. B. Boden, der mit ausgeschnitten wurde).' : 'Mal blau über die Stellen vom Artikel, die fehlen. Grob reicht.'}</span>` : ''}${p.zettel ? '<span class="zt">Post-it erkannt · wird nicht bearbeitet und nicht geladen</span>' : p.kept ? '<span class="zt kp">Original behalten, weil der Artikel nicht sicher erkannt wurde</span>' : p.orig ? '<span class="zt kp">Original</span>' : ''}</div>
+  if (p.zettel && p.state === 'done') { el.className = 'card done zcard'; el.innerHTML = `<div class="im"><img src="${p.inUrl}" alt="Post-it"><span class="zt">Post-it · nur zur Info, wird nicht bearbeitet und nicht geladen</span></div><div class="ft"><span class="nm">${esc(p.name)}</span><button class="btn small ghost" data-zt="${p.id}" title="Das Foto ist kein Post-it: normal bearbeiten und mit herunterladen">Kein Post-it</button></div>`; return; }
+  el.innerHTML = `<div class="im" style="--cut:${p.cut ?? 50}%"><img src="${p.inUrl}" alt="">${p.outUrl ? `<img class="after" src="${p.outUrl}" alt="">` : ''}<div class="line"></div><span class="tag" style="left:10px">Vorher</span><span class="tag" style="right:10px">Nachher</span><button class="knob" data-knob="${p.id}" aria-label="Vorher/Nachher verschieben" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p.cut ?? 50)}">‹›</button>${st ? `<span class="st">${esc(st)}</span>` : ''}${p.fix ? `<canvas class="pc"></canvas><span class="fixhint">${p.fix.mode === 'del' ? 'Mal rot über das, was weg soll (z. B. Boden, der mit ausgeschnitten wurde).' : 'Mal blau über die Stellen vom Artikel, die fehlen. Grob reicht.'}</span>` : ''}${p.zettel ? '<span class="zt">Post-it erkannt · wird nicht bearbeitet und nicht geladen</span>' : p.kiBusy ? '<span class="zt kp">KI ändert das Foto …</span>' : p.kept ? '<span class="zt kp">Original behalten, weil der Artikel nicht sicher erkannt wurde</span>' : p.orig ? '<span class="zt kp">Original</span>' : ''}</div>
   ${p.fix ? `<div class="fixbar"><span class="seg"><button data-fixm="add" class="${p.fix.mode === 'add' ? 'on' : ''}">Dazu malen</button><button data-fixm="del" class="del ${p.fix.mode === 'del' ? 'on' : ''}">Weg malen</button></span><span class="seg"><button data-fixv="orig" class="${p.fix.view !== 'res' ? 'on' : ''}">Original</button><button data-fixv="res" class="${p.fix.view === 'res' ? 'on' : ''}">Ergebnis</button></span><label>Pinsel <input type="range" min="2" max="14" value="${p.fix.size}" data-fixs aria-label="Pinselgröße"></label></div>` : ''}
   <div class="ft"><span class="nm" title="${esc(p.err || p.name)}">${esc(p.state === 'error' ? p.err : p.name)}</span>
   ${p.fix ? `<button class="btn small ghost" data-fixundo="${p.id}"${p.fix.strokes.length ? '' : ' disabled'}>Rückgängig</button><button class="btn small ghost" data-fixno="${p.id}">Abbrechen</button><button class="btn small" data-fixgo="${p.id}"${p.fix.strokes.length ? '' : ' disabled'}>Anwenden</button>` : `
@@ -1601,7 +1691,11 @@ ${p.state === 'done' || p.state === 'error' ? `<button class="btn small ghost" d
   ${p.state === 'done' && p.kept ? `<button class="btn small ghost" data-force="${p.id}">Trotzdem tauschen</button>` : ''}
   ${p.state === 'done' && !p.kept ? `<button class="btn small ghost" data-orig="${p.id}" title="Wenn der Artikel angeschnitten aussieht">${p.orig ? 'Beton' : 'Original'}</button>` : ''}
   ${p.state === 'done' && !p.zettel ? `<button class="btn small ghost" data-fix="${p.id}" title="Fehlende Stellen ausmalen oder Falsches wegmalen">Korrigieren</button>` : ''}
-  ${p.state === 'done' && !p.zettel ? `<button class="btn small" data-dl="${p.id}">Laden</button>` : ''}`}</div>`;
+  ${(p.state === 'done' || p.state === 'staged') && !p.zettel ? `<button class="btn small ghost" data-zt="${p.id}" title="Dieses Foto ist der Post-it mit den Maßen: nicht bearbeiten und nicht herunterladen">Post-it</button>` : ''}
+  ${p.state === 'staged' && p.zettel ? `<button class="btn small ghost" data-zt="${p.id}" title="Das Foto ist kein Post-it: normal bearbeiten">Kein Post-it</button>` : ''}
+  ${p.state === 'done' && !p.zettel && !p.kept ? `<button class="btn small ghost${p.kiOpen ? ' on' : ''}" data-kia="${p.id}" title="Schreib der KI, was am Foto anders sein soll">KI ändern</button>` : ''}
+  ${p.state === 'done' && !p.zettel ? `<button class="btn small" data-dl="${p.id}">Laden</button>` : ''}`}</div>
+  ${p.kiOpen && !p.fix ? kiBox(p) : ''}`;
   if (p.fix) requestAnimationFrame(() => paintCanvas(p));
 }
 // Bildfläche (object-fit: cover) <-> Bildkoordinaten 0..1
@@ -1634,6 +1728,11 @@ function updTools() {
 $('#gal').addEventListener('click', (e) => {
   const fx = e.target.closest('[data-fix]'), fn = e.target.closest('[data-fixno]'), fg = e.target.closest('[data-fixgo]'), fu = e.target.closest('[data-fixundo]'), fm = e.target.closest('[data-fixm]'), fv = e.target.closest('[data-fixv]');
   const pOf = (b) => photos.find((x) => x.id === b.closest('.card').id);
+  const zt = e.target.closest('[data-zt]'), ka = e.target.closest('[data-kia]'), kg = e.target.closest('[data-kigo]'), ku = e.target.closest('[data-kiundo]');
+  if (zt) { const p = pOf(zt); p.zMan = !p.zettel; applyZ(p); return; }
+  if (ka) { const p = pOf(ka); p.kiOpen = !p.kiOpen; drawCard(p); if (p.kiOpen) { const t = document.querySelector(`#${p.id} textarea`); t && t.focus(); } return; }
+  if (kg) { kiEdit(pOf(kg)); return; }
+  if (ku) { kiUndo(pOf(ku)); return; }
   if (fx) { const p = pOf(fx); p.fix = { mode: 'add', view: 'orig', size: MOBIL ? 6 : 5, strokes: [] }; drawCard(p); return; }
   if (fn) { const p = pOf(fn); delete p.fix; drawCard(p); return; }
   if (fu) { const p = pOf(fu); p.fix.strokes.pop(); drawCard(p); return; }
@@ -1650,7 +1749,9 @@ $('#gal').addEventListener('click', (e) => {
 let drag = null;
 const setCut = (p, im, v) => { p.cut = Math.max(0, Math.min(100, v)); im.style.setProperty('--cut', p.cut + '%'); const k = im.querySelector('.knob'); k && k.setAttribute('aria-valuenow', Math.round(p.cut)); };
 let stroke = null;
-$('#gal').addEventListener('input', (e) => { const t = e.target.closest('[data-fixs]'); if (!t) return; const p = photos.find((x) => x.id === t.closest('.card').id); if (p && p.fix) p.fix.size = +t.value; });
+$('#gal').addEventListener('input', (e) => { const k = e.target.closest('[data-kit]'); if (k) { const p = photos.find((x) => x.id === k.closest('.card').id); if (p) p.kiText = k.value; return; } const t = e.target.closest('[data-fixs]'); if (!t) return; const p = photos.find((x) => x.id === t.closest('.card').id); if (p && p.fix) p.fix.size = +t.value; });
+$('#gal').addEventListener('change', (e) => { const k = e.target.closest('[data-kiall]'); if (!k) return; const p = photos.find((x) => x.id === k.closest('.card').id); if (p) p.kiAll = k.checked; });
+$('#gal').addEventListener('keydown', (e) => { const k = e.target.closest('[data-kit]'); if (!k || e.key !== 'Enter' || e.shiftKey) return; e.preventDefault(); const p = photos.find((x) => x.id === k.closest('.card').id); if (p) kiEdit(p); });
 $('#gal').addEventListener('pointerdown', (e) => {
   const im = e.target.closest('.card.fixing .im'); if (!im) return;
   const p = photos.find((x) => x.id === im.closest('.card').id); if (!p || !p.fix) return;
@@ -1685,7 +1786,7 @@ $('#zipBtn').onclick = async () => {
 };
 $('#genBtn').onclick = () => {
   const o = { ...opts, nah: $('#nah').checked, neutral: $('#neutral').checked };
-  photos.filter((p) => p.state === 'staged').forEach((p) => { p.state = 'wait'; p.opts = { ...o }; drawCard(p); });
+  const ml = meinLook(); photos.filter((p) => p.state === 'staged').forEach((p) => { p.state = 'wait'; p.opts = { ...o }; if (ml && !p.adj) p.adj = { ...ADJ0, ...ml }; if (p.zettel) zettelDone(p); else drawCard(p); });
   const early = batches.filter((b) => b.staged);
   early.forEach((b) => { b.staged = false; b.auto = $('#autoDesc').checked; b.add = $('#addItem').checked; drawDesc(b); });
   updTools(); if (!busy) next();
@@ -1693,6 +1794,266 @@ $('#genBtn').onclick = () => {
   early.filter((b) => b.auto && b.state === 'wait').forEach((b) => writeDesc(b));
 };
 $('#clearBtn').onclick = () => { if (busy) { toast('Warte, bis das aktuelle Foto fertig ist.'); return; } photos.forEach((p) => { URL.revokeObjectURL(p.inUrl); p.outUrl && URL.revokeObjectURL(p.outUrl); }); photos = []; batches = []; $('#gal').innerHTML = ''; updTools(); };
+
+/* ---------- KI ändert ein Foto nach Wunsch ---------- */
+// Anpassungen, die nach dem Bodentausch auf das Bild kommen (Werte sind Summen aller KI-Änderungen)
+const ADJ0 = { hell: 0, kontrast: 0, saettigung: 0, waerme: 0, schaerfe: 0, drehen: 0, zuschnitt: null };
+const hasAdj = (a) => !!a && (a.hell || a.kontrast || a.saettigung || a.waerme || a.schaerfe || a.drehen || a.zuschnitt);
+const clampN = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0; };
+async function applyAdj(blob, a) {
+  const bm = await createImageBitmap(blob); let W = bm.width, H = bm.height;
+  let c = new OffscreenCanvas(W, H), x = c.getContext('2d', { willReadFrequently: true });
+  if (a.drehen) {
+    // drehen und so weit vergrößern, dass keine leeren Ecken bleiben
+    const t = a.drehen * Math.PI / 180, co = Math.abs(Math.cos(t)), si = Math.abs(Math.sin(t)), k = Math.max((W * co + H * si) / W, (W * si + H * co) / H);
+    x.translate(W / 2, H / 2); x.rotate(t); x.scale(k, k); x.drawImage(bm, -W / 2, -H / 2); x.setTransform(1, 0, 0, 1, 0, 0);
+  } else x.drawImage(bm, 0, 0);
+  bm.close && bm.close();
+  const z = a.zuschnitt;
+  if (z && z.w > 0.2 && z.h > 0.2) {
+    const sx = Math.round(clampN(z.x, 0, 0.8) * W), sy = Math.round(clampN(z.y, 0, 0.8) * H), sw = Math.round(Math.min(z.w, 1 - z.x) * W), sh = Math.round(Math.min(z.h, 1 - z.y) * H);
+    if (sw > 50 && sh > 50) { const c2 = new OffscreenCanvas(sw, sh); c2.getContext('2d').drawImage(c, sx, sy, sw, sh, 0, 0, sw, sh); c = c2; x = c.getContext('2d', { willReadFrequently: true }); W = sw; H = sh; }
+  }
+  if (a.hell || a.kontrast || a.saettigung || a.waerme || a.schaerfe) {
+    const im = x.getImageData(0, 0, W, H), d = im.data, n = W * H;
+    const br = a.hell * 1.6, ct = 1 + a.kontrast / 100, sa = 1 + a.saettigung / 100, wa = a.waerme * 0.7;
+    let src = null; if (a.schaerfe > 0) src = new Uint8ClampedArray(d);
+    for (let i = 0; i < n; i++) {
+      const p = i * 4; let r = d[p], g = d[p + 1], b = d[p + 2];
+      if (src) {   // leicht schärfen (Unsharp mit 3x3-Nachbarn)
+        const X = i % W, Y = (i - X) / W;
+        if (X > 0 && Y > 0 && X < W - 1 && Y < H - 1) {
+          const k = a.schaerfe * 0.6;
+          for (let ch = 0; ch < 3; ch++) { const q = p + ch, m = (src[q - 4] + src[q + 4] + src[q - W * 4] + src[q + W * 4]) / 4, v = src[q] + (src[q] - m) * k * 2; if (ch === 0) r = v; else if (ch === 1) g = v; else b = v; }
+        }
+      }
+      r += br + wa; g += br; b += br - wa;
+      r = (r - 128) * ct + 128; g = (g - 128) * ct + 128; b = (b - 128) * ct + 128;
+      const L = 0.299 * r + 0.587 * g + 0.114 * b; r = L + (r - L) * sa; g = L + (g - L) * sa; b = L + (b - L) * sa;
+      d[p] = r; d[p + 1] = g; d[p + 2] = b;
+    }
+    x.putImageData(im, 0, 0);
+  }
+  return c.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+}
+async function reAdj(p) {
+  const base = p.base; if (!base) return;
+  const tok = (p.adjTok = (p.adjTok || 0) + 1);
+  let b = base;
+  try {
+    let a = { ...ADJ0, ...(p.adj || {}) };
+    if (refAktiv() && !p.kept) { const lk = await lookFuer(base); for (const k of ['hell', 'kontrast', 'waerme']) a[k] += lk[k]; p.look = lk; } else p.look = null;
+    if (hasAdj(a)) b = await applyAdj(base, a);
+  } catch (e) { b = base; }
+  if (tok !== p.adjTok || p.base !== base) return;
+  if (p.outUrl && p.outUrl !== p.inUrl) URL.revokeObjectURL(p.outUrl);
+  p.out = b; p.outUrl = URL.createObjectURL(b); p.orig = false; p.beton = null; drawCard(p);
+}
+// Foto für die KI: max. 1200 px mit feinem Koordinatenraster (0 bis 1), damit sie Stellen genau benennen kann
+async function gridJpeg(blob) {
+  const bm = await createImageBitmap(blob, { imageOrientation: 'from-image' }), sc = Math.min(1, 1200 / Math.max(bm.width, bm.height));
+  const W = Math.round(bm.width * sc), H = Math.round(bm.height * sc), c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'); x.drawImage(bm, 0, 0, W, H); bm.close && bm.close();
+  x.lineWidth = 1; x.font = `600 ${Math.round(W / 55)}px Inter, sans-serif`; x.textBaseline = 'top';
+  for (let k = 1; k < 10; k++) {
+    const gx = Math.round(W * k / 10) + 0.5, gy = Math.round(H * k / 10) + 0.5;
+    x.strokeStyle = k === 5 ? 'rgba(255,0,170,.55)' : 'rgba(255,0,170,.3)';
+    x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, H); x.moveTo(0, gy); x.lineTo(W, gy); x.stroke();
+    x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(gx + 2, 2, W / 26, W / 45); x.fillRect(2, gy + 2, W / 26, W / 45);
+    x.fillStyle = '#fff'; x.fillText('0.' + k, gx + 4, 3); x.fillText('0.' + k, 4, gy + 3);
+  }
+  return new Promise((res) => c.toBlob((b) => res(b), 'image/jpeg', 0.86));
+}
+function kiBox(p) {
+  const n = photos.filter((x) => x.batch === p.batch && !x.zettel && x.state === 'done').length;
+  return `<div class="kibox">
+    <textarea data-kit rows="2" placeholder="Was soll anders sein? z. B. „Finger wieder dran“, „Streifen links weg“, „heller“">${esc(p.kiText || '')}</textarea>
+    ${n > 1 ? `<label class="toggle"><input type="checkbox" data-kiall${p.kiAll ? ' checked' : ''}> Helligkeit, Farbe und Boden für alle ${n} Fotos vom Artikel</label>` : ''}
+    ${p.kiMsg ? `<div class="kimsg${p.kiErr ? ' err' : ''}">${esc(p.kiMsg)}</div>` : ''}
+    <div class="acts"><button class="btn small pri" data-kigo="${p.id}"${p.kiBusy || p.state !== 'done' ? ' disabled' : ''}>${p.kiBusy ? 'KI arbeitet …' : 'Ändern'}</button>${(p.kiHist || []).length ? `<button class="btn small ghost" data-kiundo="${p.id}"${p.kiBusy || p.state !== 'done' ? ' disabled' : ''}>Letzte Änderung zurück</button>` : ''}</div>
+  </div>`;
+}
+const KI_EDIT_PROMPT = `Du bearbeitest ein Produktfoto von gebrauchter Kleidung für Vinted. Bild 0 ist das Originalfoto, Bild 1 das aktuelle Ergebnis: Dort wurde der Artikel freigestellt und der Boden gegen Beton getauscht. Beide Bilder haben genau dieselbe Geometrie. Auf beiden liegt ein Raster: die Zahlen am Rand sind Koordinaten von 0 bis 1 (x von links nach rechts, y von oben nach unten).
+
+Wunsch: """{{WUNSCH}}"""
+
+Bisherige Einstellungen: {{STAND}}
+
+Das kannst du ändern (nur das, alles andere bleibt):
+- "dazu": Stellen, die zum Artikel gehören (oder die Hand/den Finger, der ihn hält), aber im Ergebnis fehlen oder vom Beton überdeckt sind, z. B. abgeschnittener Finger, Gürtelschlaufe, Etikett, Niete, Knopf, Saum. Als Pinselstriche: [{"pts": [[x, y], [x, y], …], "r": Radius}]. r ist ein Anteil der Bildbreite (0.004 bis 0.06). Schau im Original, wo die Stelle genau ist, und fahr sie mit mehreren Punkten nach. Etwas großzügiger ist gut, aber nicht weit auf den alten Boden.
+- "weg": Stellen, die weg sollen und zu Beton werden: Reste vom alten Boden (z. B. zwischen den Beinen), Kabel, Möbel, Fussel, Haare, weiße Lichtstreifen am Rand, komische Schatten. Gleiche Form wie "dazu". Nie auf den Artikel selbst. Größere Flächen mit mehreren parallelen Strichen ganz abdecken, auch ihre Ränder und Spitzen, mit etwas Abstand zum Artikel.
+- "hell" -40 bis 40, "kontrast" -40 bis 40, "saettigung" -60 bis 40, "waerme" -30 bis 30 (minus = kühler, weniger Gelbstich), "schaerfe" 0 bis 1, "drehen" in Grad -15 bis 15 (plus = im Uhrzeigersinn), "zuschnitt" {"x": .., "y": .., "w": .., "h": ..} als Anteil vom jetzigen Bild oder null. Das sind Änderungen gegenüber dem jetzigen Ergebnis, 0 heißt nichts ändern. Kleine Schritte: "etwas heller" ist etwa 8 bis 12.
+- "boden": "neu" (hellgrau fein), "hell2", "mittel2", "dunkel2" oder null. "schatten": 0 bis 1.5 oder null. "perspektive": true, false oder null (false = Beton flach statt schräg wie das Foto).
+- "original": true, wenn das Originalfoto ohne Bodentausch genommen werden soll.
+
+Regeln:
+- Mach nur, was gewünscht ist.
+- Am Artikel nie etwas wegschneiden: Knöpfe, Nieten, Schlaufen, Etiketten, Patches, Logos, Schrift, Hände und Finger bleiben komplett und in ihren echten Farben.
+- Mängel am Artikel (Flecken, Abnutzung, Löcher) nicht wegretuschieren.
+- Geht ein Wunsch damit nicht (z. B. Falten glätten, Fleck entfernen, Artikel umlegen), sag das ehrlich in "antwort" und lass die Werte auf 0.
+
+Antworte nur mit diesem JSON:
+{"antwort": "ein kurzer Satz auf Deutsch, was du änderst", "dazu": [], "weg": [], "hell": 0, "kontrast": 0, "saettigung": 0, "waerme": 0, "schaerfe": 0, "drehen": 0, "zuschnitt": null, "boden": null, "schatten": null, "perspektive": null, "original": false}`;
+const strokesOf = (v, m) => (Array.isArray(v) ? v : []).map((s) => ({ m, r: clampN(s && s.r, 0.004, 0.06) || 0.02, pts: (Array.isArray(s && s.pts) ? s.pts : []).filter((q) => Array.isArray(q) && q.length >= 2).map(([x, y]) => [Math.round(clampN(x, 0, 1) * 1000) / 1000, Math.round(clampN(y, 0, 1) * 1000) / 1000]) })).filter((s) => s.pts.length).slice(0, 20);
+function runPhoto(p) { p.state = 'wait'; drawCard(p); updTools(); if (!busy) next(); }
+async function kiEdit(p, auto) {
+  const wish = String((auto && auto.wish) || p.kiText || '').trim();
+  if (!wish) { toast('Schreib kurz, was anders sein soll.'); return; }
+  if (p.kiBusy || p.state !== 'done') return;
+  const sample = await samplerP; if (!sample) { toast('Die KI ist in dieser Ansicht nicht verfügbar.'); return; }
+  p.kiBusy = true; p.kiMsg = ''; p.kiErr = false; drawCard(p);
+  try {
+    const imgs = [await gridJpeg(p.file), await gridJpeg(p.out)], refs = refListe();
+    if (refs.length) imgs.push(await (await fetch(refs[0])).blob());
+    const stand = JSON.stringify({ boden: p.opts && p.opts.boden, schatten: p.opts && p.opts.schatten, perspektive: !(p.opts && p.opts.perspektive === false), anpassungen: p.adj || ADJ0, original_genommen: !!p.orig });
+    const L = lernDaten(), extra = (refs.length ? '\n\nBild 2 ist ein Referenzfoto: So soll der Look sein (Helligkeit, Farbe, Boden, Schatten). Vergleiche das Ergebnis damit.' : '') + (L.wuensche.length ? '\n\nFrühere Wünsche dieser Person (zeigen, was ihr wichtig ist): ' + L.wuensche.slice(-12).map((w) => '"' + w.replace(/"/g, "'") + '"').join(', ') : '');
+    const r = await sample.json(KI_EDIT_PROMPT.replace('{{WUNSCH}}', wish.replace(/"""/g, '"')).replace('{{STAND}}', stand) + extra, { images: imgs, modelTier: 'complex', cache: false });
+    if (!r || typeof r !== 'object') throw { code: 'invalid_json' };
+    const dazu = strokesOf(r.dazu, 'add'), weg = strokesOf(r.weg, 'del');
+    const d = { hell: clampN(r.hell, -40, 40), kontrast: clampN(r.kontrast, -40, 40), saettigung: clampN(r.saettigung, -60, 40), waerme: clampN(r.waerme, -30, 30), schaerfe: clampN(r.schaerfe, 0, 1), drehen: clampN(r.drehen, -15, 15) };
+    const zs = r.zuschnitt && typeof r.zuschnitt === 'object' ? { x: clampN(r.zuschnitt.x, 0, 0.8), y: clampN(r.zuschnitt.y, 0, 0.8), w: clampN(r.zuschnitt.w, 0, 1), h: clampN(r.zuschnitt.h, 0, 1) } : null;
+    const boden = ['neu', 'hell2', 'mittel2', 'dunkel2'].includes(r.boden) ? r.boden : null;
+    const schatten = r.schatten == null || r.schatten === '' ? null : clampN(r.schatten, 0, 1.5);
+    const persp = typeof r.perspektive === 'boolean' ? r.perspektive : null;
+    const targets = p.kiAll ? photos.filter((x) => x.batch === p.batch && !x.zettel && x.state === 'done') : [p];
+    let changed = false;
+    for (const q of targets) {
+      const me = q === p;
+      (q.kiHist = q.kiHist || []).push({ opts: { ...q.opts }, adj: { ...(q.adj || ADJ0) }, orig: !!q.orig });
+      if (q.kiHist.length > 10) q.kiHist.shift();
+      const a = { ...ADJ0, ...(q.adj || {}) };
+      for (const k of ['hell', 'kontrast', 'saettigung', 'waerme', 'schaerfe']) a[k] = clampN(a[k] + d[k], k === 'schaerfe' ? 0 : -80, k === 'schaerfe' ? 1.5 : 80);
+      if (me) { a.drehen = clampN(a.drehen + d.drehen, -20, 20); if (zs) a.zuschnitt = zs; }
+      const o = { ...q.opts }; let rerun = false;
+      if (me && (dazu.length || weg.length)) { o.paint = [...(o.paint || []), ...dazu, ...weg].slice(-60); o.force = true; rerun = true; }
+      if (boden && boden !== o.boden) { o.boden = boden; rerun = true; }
+      if (schatten != null && schatten !== o.schatten) { o.schatten = schatten; rerun = true; }
+      if (me && persp != null && persp !== (o.perspektive !== false)) { o.perspektive = persp; rerun = true; }
+      const adjChanged = JSON.stringify(a) !== JSON.stringify({ ...ADJ0, ...(q.adj || {}) });
+      if (!rerun && !adjChanged && !(me && r.original === true)) { q.kiHist.pop(); continue; }
+      changed = true; q.opts = o; q.adj = a;
+      if (me && r.original === true && !q.orig) { q.beton = q.beton || { out: q.out, url: q.outUrl }; q.out = q.file; q.outUrl = q.inUrl; q.orig = true; drawCard(q); }
+      else if (rerun) runPhoto(q);
+      else await reAdj(q);
+    }
+    p.kiMsg = (auto && auto.check ? 'KI-Prüfung: ' : '') + (typeof r.antwort === 'string' && r.antwort.trim() ? r.antwort.trim() : 'Erledigt.') + (changed ? '' : auto && auto.check ? '' : ' (Am Foto wurde nichts geändert.)');
+    if (changed && !(auto && auto.check)) { p.kiText = ''; lernen(d, wish); }
+  } catch (e) {
+    const c = e && e.code; p.kiErr = true;
+    p.kiMsg = (typeof DESC_ERR !== 'undefined' && DESC_ERR[c]) || 'Die KI konnte das gerade nicht ändern. Versuch es nochmal.';
+  }
+  p.kiBusy = false; drawCard(p);
+}
+/* ---------- Aus Korrekturen lernen ---------- */
+// Jede KI-Änderung, die du selbst wünschst, wird gemerkt: Summe der Anpassungen und die letzten Wünsche
+function lernDaten() { try { const d = JSON.parse(localStorage.getItem('fotoLernen') || '{}'); return { n: d.n || 0, sum: d.sum || {}, wuensche: Array.isArray(d.wuensche) ? d.wuensche : [] }; } catch (e) { return { n: 0, sum: {}, wuensche: [] }; } }
+function lernen(d, wish) {
+  const L = lernDaten(); L.n++;
+  for (const k of ['hell', 'kontrast', 'saettigung', 'waerme', 'schaerfe']) L.sum[k] = (L.sum[k] || 0) + (d[k] || 0);
+  L.wuensche.push(String(wish).slice(0, 160)); L.wuensche = L.wuensche.slice(-30);
+  try { localStorage.setItem('fotoLernen', JSON.stringify(L)); } catch (e) {}
+  lernZeigen();
+}
+// Durchschnitt pro Foto, erst ab 3 Korrekturen und nur deutliche Werte
+function lernSchnitt() {
+  const L = lernDaten(); if (L.n < 3) return null;
+  const o = {}; let any = false;
+  for (const k of ['hell', 'kontrast', 'saettigung', 'waerme', 'schaerfe']) { const v = (L.sum[k] || 0) / L.n; if (Math.abs(v) >= (k === 'schaerfe' ? 0.1 : 3)) { o[k] = Math.round(v * 10) / 10; any = true; } }
+  return any ? o : null;
+}
+const meinLook = () => ($('#meinLook') && $('#meinLook').checked ? lernSchnitt() : null);
+function lernZeigen() {
+  const L = lernDaten(), m = lernSchnitt(), e = $('#lernInfo'); if (!e) return;
+  const NAME = { hell: 'Helligkeit', kontrast: 'Kontrast', saettigung: 'Sättigung', waerme: 'Wärme', schaerfe: 'Schärfe' };
+  e.textContent = L.n < 3 ? `Gelernt wird aus deinen „KI ändern“-Wünschen (bisher ${L.n} von mindestens 3).`
+    : m ? 'Gelernt aus ' + L.n + ' Korrekturen: ' + Object.entries(m).map(([k, v]) => `${NAME[k]} ${v > 0 ? '+' : ''}${String(v).replace('.', ',')}`).join(', ') : `Aus ${L.n} Korrekturen gibt es noch keine Richtung, die du immer willst.`;
+  $('#meinLook').disabled = !m;
+}
+try { $('#meinLook').checked = localStorage.getItem('fotoMeinLook') === '1'; } catch (e) {}
+$('#meinLook').addEventListener('change', (e) => { try { localStorage.setItem('fotoMeinLook', e.target.checked ? '1' : '0'); } catch (er) {} });
+lernZeigen();
+
+/* ---------- Referenzfotos ---------- */
+const refListe = () => { try { const v = JSON.parse(localStorage.getItem('fotoRef') || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.startsWith('data:image/')) : []; } catch (e) { return []; } };
+// Standard-Look aus euren verkauften Vinted-Anzeigen (Levi's 504 + 502, Mittelwert von 11 Fotos), gilt ohne eigene Referenzfotos
+const VINTED_REF = { y: 130, s: 60, cb: 0, cr: -0.5 };
+const refAktiv = () => !!($('#refOn') && $('#refOn').checked);
+let refStatsCache = null;
+// Helligkeit, Kontrast und Farbstich eines Bildes (klein gerechnet)
+async function bildStats(blob) {
+  const bm = await createImageBitmap(blob), sc = 160 / Math.max(bm.width, bm.height), c = new OffscreenCanvas(Math.max(8, Math.round(bm.width * sc)), Math.max(8, Math.round(bm.height * sc)));
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bm, 0, 0, c.width, c.height); bm.close && bm.close();
+  const d = x.getImageData(0, 0, c.width, c.height).data, n = d.length / 4; let sy = 0, sy2 = 0, sb = 0, sr = 0;
+  for (let i = 0; i < n; i++) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], y = 0.299 * r + 0.587 * g + 0.114 * b; sy += y; sy2 += y * y; sb += (b - y) * 0.564; sr += (r - y) * 0.713; }
+  const my = sy / n; return { y: my, s: Math.sqrt(Math.max(1, sy2 / n - my * my)), cb: sb / n, cr: sr / n };
+}
+async function refStats() {
+  if (refStatsCache) return refStatsCache;
+  const L = refListe(), st = []; for (const u of L) { try { st.push(await bildStats(await (await fetch(u)).blob())); } catch (e) {} }
+  if (!st.length) return (refStatsCache = VINTED_REF);
+  const avg = (k) => st.reduce((a, o) => a + o[k], 0) / st.length;
+  return (refStatsCache = { y: avg('y'), s: avg('s'), cb: avg('cb'), cr: avg('cr') });
+}
+// Halber Weg zur Referenz: sanft, damit nichts künstlich wirkt
+async function lookFuer(blob) {
+  const R = await refStats(), S = await bildStats(blob); if (!R) return { hell: 0, kontrast: 0, waerme: 0 };
+  const cl = (v, m) => Math.max(-m, Math.min(m, v));
+  return { hell: cl((R.y - S.y) * 0.5 / 1.6, 15), kontrast: cl((R.s / S.s - 1) * 100 * 0.5, R === VINTED_REF ? 8 : 12), waerme: cl(((R.cr - S.cr) - (R.cb - S.cb)) * 0.5 / 1.4, 10) };
+}
+function refZeigen() {
+  const L = refListe();
+  $('#refs').innerHTML = L.map((u, k) => `<span class="rf" style="background-image:url('${u}')"><button type="button" data-refdel="${k}" aria-label="Referenzfoto entfernen">×</button></span>`).join('') + (L.length < 3 ? '<button type="button" class="add" id="refAdd" aria-label="Referenzfoto hinzufügen">+</button>' : '');
+}
+async function refKlein(f) {
+  const bm = await createImageBitmap(f, { imageOrientation: 'from-image' }), sc = Math.min(1, 640 / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
+  c.width = Math.round(bm.width * sc); c.height = Math.round(bm.height * sc); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); bm.close && bm.close();
+  return c.toDataURL('image/jpeg', 0.82);
+}
+function refNeu() { refStatsCache = null; refZeigen(); photos.filter((p) => p.state === 'done' && !p.zettel && p.base && !p.orig).forEach(reAdj); }
+$('#refs').addEventListener('click', (e) => {
+  if (e.target.closest('#refAdd')) { $('#refFile').click(); return; }
+  const d = e.target.closest('[data-refdel]'); if (!d) return;
+  const L = refListe(); L.splice(+d.dataset.refdel, 1); try { localStorage.setItem('fotoRef', JSON.stringify(L)); } catch (er) {} refNeu();
+});
+$('#refFile').addEventListener('change', async (e) => {
+  const fs = [...e.target.files]; e.target.value = ''; const L = refListe();
+  for (const f of fs) { if (L.length >= 3) break; try { L.push(await refKlein(f)); } catch (er) {} }
+  try { localStorage.setItem('fotoRef', JSON.stringify(L)); } catch (er) { toast('Zu wenig Speicher für die Referenzfotos.'); }
+  refNeu();
+});
+$('#refOn').addEventListener('change', refNeu);
+refZeigen();
+
+/* ---------- KI prüft alle Fotos ---------- */
+const CHECK_WISH = `Prüfe das Ergebnis (Bild 1) genau mit dieser Checkliste und korrigiere NUR echte Fehler. Vergleiche dafür mit dem Original (Bild 0).
+1. Reste vom alten Boden, Fliesen, Pappe, Kabel, Möbel oder Fussel neben dem Artikel? -> "weg".
+2. Weiße oder helle Lichtstreifen außen am Rand des Artikels (oft links oder im Schritt)? -> "weg", aber nur außerhalb des Stoffes.
+3. Zwischen den Beinen bzw. Ärmeln noch alter Boden oder komische Schatten? -> "weg".
+4. Fehlen Teile des Artikels: Knöpfe, Nieten, Gürtelschlaufen, Etiketten, Patches, Bund, Saum, Ärmelenden, Schrift? -> "dazu".
+5. Finger oder Hand abgeschnitten? -> "dazu".
+6. Deutlich zu dunkel oder gelbstichig? -> kleine Werte bei "hell" oder "waerme".
+Wenn alles passt, ändere nichts und schreib in "antwort" nur "Alles in Ordnung".`;
+$('#kiCheckBtn').addEventListener('click', async () => {
+  const list = photos.filter((p) => p.state === 'done' && !p.zettel && !p.kept && !p.orig);
+  if (!list.length) { toast('Noch keine fertigen Fotos zum Prüfen.'); return; }
+  const btn = $('#kiCheckBtn'); btn.disabled = true;
+  for (let k = 0; k < list.length; k++) {
+    const p = list[k]; btn.textContent = `KI prüft … ${k + 1} von ${list.length}`; p.kiOpen = true;
+    await kiEdit(p, { wish: CHECK_WISH, check: true });
+    // wenn neu freigestellt wird: warten, bis das Foto fertig ist, bevor das nächste geprüft wird
+    while (p.state !== 'done' && p.state !== 'error') await new Promise((r) => setTimeout(r, 500));
+  }
+  btn.disabled = false; btn.textContent = 'KI prüft alle'; toast('KI-Prüfung fertig. Was geändert wurde, steht bei den Fotos.');
+});
+
+function kiUndo(p) {
+  const h = (p.kiHist || []).pop(); if (!h) return;
+  const rerun = JSON.stringify(h.opts) !== JSON.stringify(p.opts);
+  p.opts = h.opts; p.adj = h.adj; p.kiMsg = 'Letzte Änderung zurückgenommen.'; p.kiErr = false;
+  if (p.orig && !h.orig && p.beton) { p.out = p.beton.out; p.outUrl = p.beton.url; p.orig = false; p.beton = null; }
+  if (rerun) runPhoto(p); else reAdj(p);
+  drawCard(p);
+}
 
 /* ---------- Beschreibung (KI schaut sich die Fotos an) ---------- */
 let batches = [], bseq = 0;
@@ -1705,8 +2066,8 @@ Regeln:
 - Größe vom Etikett. Ist sie nicht lesbar, schreibe __ als Größe.
 - Bei Hosen/Jeans richtet sich die Größe nach den gemessenen Maßen, nicht nach dem Etikett: W = Bundweite (flach gemessen) × 2 ÷ 2,54, auf eine ganze Zahl gerundet; L = Innenbeinlänge ÷ 2,54, gerundet. Ohne Innenbeinmaß nimm L vom Etikett. Schreib die Größe als z. B. "W32/L30". Weicht das Etikett deutlich ab, schreib im Text kurz "Etikett W34/L32, fällt aus wie W32/L30". Ohne Bundmaß nimm die Größe vom Etikett.
 - Maße vom Post-it übernehmen. Die Kürzel hängen vom Artikel ab:
-  Bei Hosen/Jeans: "L" = Gesamtlänge, "B" = Bundweite (flach gemessen), "BÖ" oder "Bö" = Beinöffnung, "OB" = Oberschenkelweite, "IB" = Innenbeinlänge, "GL" = Gesamtlänge.
-  Bei Oberteilen: "L" = Länge, "B" oder "A-A" = Breite Achsel zu Achsel, "Ä" = Ärmellänge.
+  Bei Hosen/Jeans: "L" = Gesamtlänge, "B" oder "Bu" = Bundweite (flach gemessen), "BÖ", "Bö" oder "Be" = Beinöffnung, "OB" oder "O" = Oberschenkelweite, "IB" = Innenbeinlänge, "GL" = Gesamtlänge.
+  Bei Oberteilen: "L" = Länge, "B", "A-A" oder "Brust" = Breite Achsel zu Achsel, "Ä" oder "Arm" = Ärmellänge. "Breite" oder "Bund" bei Oberteilen ist die Saumweite unten: nicht als Achselbreite eintragen.
   Maßzeilen, die auf dem Zettel fehlen, lässt du weg, wenn es einen Zettel gibt. Ohne Zettel schreibe __ cm.
 - Auf dem Post-it können auch Preise stehen: der Einkaufspreis (z. B. "P 8,20 €", "EK 12", "bezahlt 12 €") und der Versand beim Einkauf (z. B. "+ 4,50 Versand", "VS 4,50"). Trag sie nur in "einkauf" und "versand" ein, NIEMALS in die Beschreibung. Steht nur eine Summe ohne Aufteilung, ist das "einkauf" und "versand" ist null. Ohne Preise sind beide null.
 - Der Post-it selbst ist kein Teil des Artikels: beschreibe ihn nicht.
@@ -1773,7 +2134,7 @@ const HOSE_RE = /hose|jeans|denim|chino|cargo|jogger|shorts|trackpants|leggings/
 function parseZettel(t) {
   const o = {}; t = String(t || '').replace(/\r/g, '');
   const n = (x) => { const v = num(x); return v != null && v > 0 && v < 300 ? v : null; };
-  for (const m of t.matchAll(/(?:^|[\s,;|])(BÖ|Bö|BO|OB|Ob|IB|Ib|GL|Gl|A-A|Ä|ä|L|B|P|EK|VS)\s*[:=.]?\s*(\d+(?:[.,]\d+)?)/g)) {
+  for (const m of t.matchAll(/(?:^|[\s,;|])(BÖ|Bö|BO|OB|Ob|IB|Ib|GL|Gl|A-A|Ä|ä|Brust|BRUST|Arm|ARM|Bu|BU|Be|BE|L|B|O|P|EK|VS)\s*[:=.]?\s*(\d+(?:[.,]\d+)?)/g)) {
     const k = m[1].toUpperCase().replace('BO', 'BÖ'); if (o[k] == null) o[k] = k === 'P' || k === 'EK' || k === 'VS' ? num(m[2]) : n(m[2]);
   }
   return o;
@@ -1787,8 +2148,8 @@ function fillMasse(text, titel, r) {
   const M = {};
   for (const k of ['laenge', 'breite', 'aermel', 'bund', 'oberschenkel', 'innenbein', 'gesamtlaenge', 'beinoeffnung']) M[k] = mv(k);
   // Was wörtlich auf dem Zettel steht, gewinnt
-  if (isHose) { if (z.L != null) M.gesamtlaenge = z.L; if (z.GL != null) M.gesamtlaenge = z.GL; if (z.B != null) M.bund = z.B; if (z['BÖ'] != null) M.beinoeffnung = z['BÖ']; if (z.OB != null) M.oberschenkel = z.OB; if (z.IB != null) M.innenbein = z.IB; M.laenge = null; M.breite = null; }
-  else { if (z.L != null) M.laenge = z.L; if (z.B != null) M.breite = z.B; if (z['A-A'] != null) M.breite = z['A-A']; if (z['Ä'] != null) M.aermel = z['Ä']; }
+  if (isHose) { if (z.L != null) M.gesamtlaenge = z.L; if (z.GL != null) M.gesamtlaenge = z.GL; if (z.B != null) M.bund = z.B; if (z['BÖ'] != null) M.beinoeffnung = z['BÖ']; if (z.OB != null) M.oberschenkel = z.OB; if (z.O != null) M.oberschenkel = z.O; if (z.BU != null) M.bund = z.BU; if (z.BE != null) M.beinoeffnung = z.BE; if (z.IB != null) M.innenbein = z.IB; M.laenge = null; M.breite = null; }
+  else { if (z.L != null) M.laenge = z.L; if (z.B != null) M.breite = z.B; if (z['A-A'] != null) M.breite = z['A-A']; if (z['Ä'] != null) M.aermel = z['Ä']; if (z.BRUST != null) M.breite = z.BRUST; if (z.ARM != null) M.aermel = z.ARM; }
   const de = (v) => String(Math.round(v * 2) / 2).replace('.', ',');
   const LBL = isHose ? [['bund', 'Bundweite'], ['oberschenkel', 'Oberschenkel'], ['innenbein', 'Innenbeinlänge'], ['gesamtlaenge', 'Gesamtlänge'], ['beinoeffnung', 'Beinöffnung']] : [['laenge', 'Länge'], ['breite', 'Breite (Achsel zu Achsel)'], ['aermel', 'Ärmellänge']];
   const have = LBL.filter(([k]) => M[k] != null);
@@ -1853,9 +2214,9 @@ async function writeDesc(b, again) {
     b.text = text; b.titel = titel; b.state = 'done';
     const pr = (v) => { const n = typeof v === 'number' ? v : num(v); return n != null && n >= 0 && n < 10000 ? Math.round(n * 100) / 100 : null; };
     const ek = pr(r.einkauf) ?? pr(fx.ek), vs = pr(r.versand) ?? (r.einkauf == null ? pr(fx.vs) : null);
-    src.forEach((p) => { p.zettel = false; });
-    if (Array.isArray(r.zettel)) r.zettel.forEach((k) => { const p = src[Number(k)]; if (p) p.zettel = true; });
-    src.forEach((p) => { if (p.zettel && (p.state === 'wait' || p.state === 'done')) zettelDone(p); }); src.forEach(drawCard); updTools();
+    src.forEach((p) => { p.zKi = false; });
+    if (Array.isArray(r.zettel)) r.zettel.forEach((k) => { const p = src[Number(k)]; if (p) p.zKi = true; });
+    src.forEach(applyZ); src.forEach(drawCard); updTools();
     // Direkt in die Artikelliste eintragen (beim Neuschreiben den Artikel aktualisieren)
     b.res = { titel, text, name, brand, ek, vs, src };
     if (b.add === false && !b.itemId) { b.ek = ek; b.vs = vs; }
