@@ -418,6 +418,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .card .kibox .kimsg.err{border-color:#7f2d2d;color:#fca5a5}
 .card .kibox .acts{display:flex;flex-direction:row;justify-content:flex-start;gap:6px;flex-wrap:wrap}
 .card .ft .btn.on{outline:2px solid var(--blue2);outline-offset:-2px}
+.refs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 8px}
+.refs .rf{position:relative;width:58px;height:78px;border-radius:10px;background:var(--soft) center/cover no-repeat;border:1px solid var(--line)}
+.refs .rf button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:0;background:#0b0f18;color:#fff;font-size:13px;line-height:22px;padding:0;cursor:pointer}
+.refs .add{width:58px;height:78px;border-radius:10px;border:1px dashed var(--line);background:transparent;color:var(--mute);font-size:22px;cursor:pointer}
 .desc{grid-column:1/-1;border:1px solid var(--line);border-radius:18px;padding:18px 20px;background:var(--soft)}
 .desc .hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .desc .hd b{font:700 18px "Space Grotesk",sans-serif}
@@ -640,6 +644,15 @@ html[data-theme=light] .lo-v.ja{color:#16a34a}html[data-theme=light] .lo-v.ha{co
           <label class="toggle"><input type="checkbox" id="neutral" checked> Gelbstich entfernen</label>
           <label class="toggle"><input type="checkbox" id="autoDesc" checked> Danach Beschreibung schreiben</label>
           <label class="toggle"><input type="checkbox" id="addItem" checked> Zu Artikeln hinzufügen</label>
+          <label class="toggle"><input type="checkbox" id="meinLook"> Meine üblichen Korrekturen automatisch anwenden</label>
+          <div class="note" id="lernInfo"></div>
+        </div>
+        <div class="opt" style="margin-top:12px">
+          <div class="k">Referenzfotos (dein Look)</div>
+          <div class="refs" id="refs"></div>
+          <input type="file" id="refFile" accept="image/*" multiple hidden>
+          <label class="toggle"><input type="checkbox" id="refOn" checked> Helligkeit und Farbe an die Referenz angleichen</label>
+          <div class="note">Ohne eigene Fotos gilt der Look eurer Levi's-Anzeigen auf Vinted.</div>
         </div>
         <p class="note">Der Boden wird auf deinem Gerät getauscht. Nur für die Beschreibung schaut sich die KI die Fotos an. Neue Einstellungen gelten für neue Fotos, oder tippe bei einem Foto auf „Neu“.</p>
       </div>
@@ -647,6 +660,7 @@ html[data-theme=light] .lo-v.ja{color:#16a34a}html[data-theme=light] .lo-v.ha{co
     <div class="gtools" id="gtools" hidden>
       <strong id="gCount"></strong><span class="sp"></span>
       <button class="btn pri" id="genBtn" type="button" hidden>Generieren</button>
+      <button class="btn small ghost" id="kiCheckBtn" type="button" title="Die KI schaut jedes fertige Foto mit einer Checkliste an und korrigiert Fehler (eine KI-Anfrage pro Foto)">KI prüft alle</button>
       <button class="btn small ghost" id="clearBtn">Liste leeren</button>
       <button class="btn small mint" id="zipBtn">Alle als ZIP laden</button>
     </div>
@@ -1547,10 +1561,10 @@ function onWorker(e) {
   } else if (d.type === 'done' || d.type === 'error') {
     const p = photos.find((x) => x.id === d.id); if (!p) return;
     clearInterval(p.tick);
-    if (d.type === 'done') { const oldU = p.orig ? p.beton && p.beton.url : p.outUrl; if (oldU && oldU !== p.inUrl) URL.revokeObjectURL(oldU); p.beton = null; p.base = d.blob; p.out = d.blob; p.outUrl = URL.createObjectURL(d.blob); p.state = 'done'; p.ms = d.ms; p.kept = !!d.kept; p.orig = false; }
+    if (d.type === 'done') { const oldU = p.orig ? p.beton && p.beton.url : p.outUrl; if (oldU && oldU !== p.inUrl) URL.revokeObjectURL(oldU); p.beton = null; p.dbg = d.dbg; p.base = d.blob; p.out = d.blob; p.outUrl = URL.createObjectURL(d.blob); p.state = 'done'; p.ms = d.ms; p.kept = !!d.kept; p.orig = false; }
     else { p.state = 'error'; p.err = d.message; }
     if (p.zettel) zettelDone(p);
-    else if (d.type === 'done' && hasAdj(p.adj)) reAdj(p);
+    else if (d.type === 'done' && (hasAdj(p.adj) || refAktiv())) reAdj(p);
     drawCard(p); next(); checkBatch(p.batch);
     const b = batches.find((x) => x.id === p.batch);
     if (d.type === 'done' && b && b.thumbPid === p.id && b.itemId) { b.thumbPid = null; const it = items.find((x) => x.id === b.itemId); if (it) makeThumb(p.out).then((t) => { if (t) saveItem({ ...it, thumb: t }); }); }
@@ -1772,7 +1786,7 @@ $('#zipBtn').onclick = async () => {
 };
 $('#genBtn').onclick = () => {
   const o = { ...opts, nah: $('#nah').checked, neutral: $('#neutral').checked };
-  photos.filter((p) => p.state === 'staged').forEach((p) => { p.state = 'wait'; p.opts = { ...o }; if (p.zettel) zettelDone(p); else drawCard(p); });
+  const ml = meinLook(); photos.filter((p) => p.state === 'staged').forEach((p) => { p.state = 'wait'; p.opts = { ...o }; if (ml && !p.adj) p.adj = { ...ADJ0, ...ml }; if (p.zettel) zettelDone(p); else drawCard(p); });
   const early = batches.filter((b) => b.staged);
   early.forEach((b) => { b.staged = false; b.auto = $('#autoDesc').checked; b.add = $('#addItem').checked; drawDesc(b); });
   updTools(); if (!busy) next();
@@ -1825,7 +1839,12 @@ async function applyAdj(blob, a) {
 async function reAdj(p) {
   const base = p.base; if (!base) return;
   const tok = (p.adjTok = (p.adjTok || 0) + 1);
-  let b = base; try { if (hasAdj(p.adj)) b = await applyAdj(base, p.adj); } catch (e) { b = base; }
+  let b = base;
+  try {
+    let a = { ...ADJ0, ...(p.adj || {}) };
+    if (refAktiv() && !p.kept) { const lk = await lookFuer(base); for (const k of ['hell', 'kontrast', 'waerme']) a[k] += lk[k]; p.look = lk; } else p.look = null;
+    if (hasAdj(a)) b = await applyAdj(base, a);
+  } catch (e) { b = base; }
   if (tok !== p.adjTok || p.base !== base) return;
   if (p.outUrl && p.outUrl !== p.inUrl) URL.revokeObjectURL(p.outUrl);
   p.out = b; p.outUrl = URL.createObjectURL(b); p.orig = false; p.beton = null; drawCard(p);
@@ -1877,16 +1896,18 @@ Antworte nur mit diesem JSON:
 {"antwort": "ein kurzer Satz auf Deutsch, was du änderst", "dazu": [], "weg": [], "hell": 0, "kontrast": 0, "saettigung": 0, "waerme": 0, "schaerfe": 0, "drehen": 0, "zuschnitt": null, "boden": null, "schatten": null, "perspektive": null, "original": false}`;
 const strokesOf = (v, m) => (Array.isArray(v) ? v : []).map((s) => ({ m, r: clampN(s && s.r, 0.004, 0.06) || 0.02, pts: (Array.isArray(s && s.pts) ? s.pts : []).filter((q) => Array.isArray(q) && q.length >= 2).map(([x, y]) => [Math.round(clampN(x, 0, 1) * 1000) / 1000, Math.round(clampN(y, 0, 1) * 1000) / 1000]) })).filter((s) => s.pts.length).slice(0, 20);
 function runPhoto(p) { p.state = 'wait'; drawCard(p); updTools(); if (!busy) next(); }
-async function kiEdit(p) {
-  const wish = String(p.kiText || '').trim();
+async function kiEdit(p, auto) {
+  const wish = String((auto && auto.wish) || p.kiText || '').trim();
   if (!wish) { toast('Schreib kurz, was anders sein soll.'); return; }
   if (p.kiBusy || p.state !== 'done') return;
   const sample = await samplerP; if (!sample) { toast('Die KI ist in dieser Ansicht nicht verfügbar.'); return; }
   p.kiBusy = true; p.kiMsg = ''; p.kiErr = false; drawCard(p);
   try {
-    const imgs = [await gridJpeg(p.file), await gridJpeg(p.out)];
+    const imgs = [await gridJpeg(p.file), await gridJpeg(p.out)], refs = refListe();
+    if (refs.length) imgs.push(await (await fetch(refs[0])).blob());
     const stand = JSON.stringify({ boden: p.opts && p.opts.boden, schatten: p.opts && p.opts.schatten, perspektive: !(p.opts && p.opts.perspektive === false), anpassungen: p.adj || ADJ0, original_genommen: !!p.orig });
-    const r = await sample.json(KI_EDIT_PROMPT.replace('{{WUNSCH}}', wish.replace(/"""/g, '"')).replace('{{STAND}}', stand), { images: imgs, modelTier: 'complex', cache: false });
+    const L = lernDaten(), extra = (refs.length ? '\n\nBild 2 ist ein Referenzfoto: So soll der Look sein (Helligkeit, Farbe, Boden, Schatten). Vergleiche das Ergebnis damit.' : '') + (L.wuensche.length ? '\n\nFrühere Wünsche dieser Person (zeigen, was ihr wichtig ist): ' + L.wuensche.slice(-12).map((w) => '"' + w.replace(/"/g, "'") + '"').join(', ') : '');
+    const r = await sample.json(KI_EDIT_PROMPT.replace('{{WUNSCH}}', wish.replace(/"""/g, '"')).replace('{{STAND}}', stand) + extra, { images: imgs, modelTier: 'complex', cache: false });
     if (!r || typeof r !== 'object') throw { code: 'invalid_json' };
     const dazu = strokesOf(r.dazu, 'add'), weg = strokesOf(r.weg, 'del');
     const d = { hell: clampN(r.hell, -40, 40), kontrast: clampN(r.kontrast, -40, 40), saettigung: clampN(r.saettigung, -60, 40), waerme: clampN(r.waerme, -30, 30), schaerfe: clampN(r.schaerfe, 0, 1), drehen: clampN(r.drehen, -15, 15) };
@@ -1915,14 +1936,116 @@ async function kiEdit(p) {
       else if (rerun) runPhoto(q);
       else await reAdj(q);
     }
-    p.kiMsg = (typeof r.antwort === 'string' && r.antwort.trim() ? r.antwort.trim() : 'Erledigt.') + (changed ? '' : ' (Am Foto wurde nichts geändert.)');
-    if (changed) p.kiText = '';
+    p.kiMsg = (auto && auto.check ? 'KI-Prüfung: ' : '') + (typeof r.antwort === 'string' && r.antwort.trim() ? r.antwort.trim() : 'Erledigt.') + (changed ? '' : auto && auto.check ? '' : ' (Am Foto wurde nichts geändert.)');
+    if (changed && !(auto && auto.check)) { p.kiText = ''; lernen(d, wish); }
   } catch (e) {
     const c = e && e.code; p.kiErr = true;
     p.kiMsg = (typeof DESC_ERR !== 'undefined' && DESC_ERR[c]) || 'Die KI konnte das gerade nicht ändern. Versuch es nochmal.';
   }
   p.kiBusy = false; drawCard(p);
 }
+/* ---------- Aus Korrekturen lernen ---------- */
+// Jede KI-Änderung, die du selbst wünschst, wird gemerkt: Summe der Anpassungen und die letzten Wünsche
+function lernDaten() { try { const d = JSON.parse(localStorage.getItem('fotoLernen') || '{}'); return { n: d.n || 0, sum: d.sum || {}, wuensche: Array.isArray(d.wuensche) ? d.wuensche : [] }; } catch (e) { return { n: 0, sum: {}, wuensche: [] }; } }
+function lernen(d, wish) {
+  const L = lernDaten(); L.n++;
+  for (const k of ['hell', 'kontrast', 'saettigung', 'waerme', 'schaerfe']) L.sum[k] = (L.sum[k] || 0) + (d[k] || 0);
+  L.wuensche.push(String(wish).slice(0, 160)); L.wuensche = L.wuensche.slice(-30);
+  try { localStorage.setItem('fotoLernen', JSON.stringify(L)); } catch (e) {}
+  lernZeigen();
+}
+// Durchschnitt pro Foto, erst ab 3 Korrekturen und nur deutliche Werte
+function lernSchnitt() {
+  const L = lernDaten(); if (L.n < 3) return null;
+  const o = {}; let any = false;
+  for (const k of ['hell', 'kontrast', 'saettigung', 'waerme', 'schaerfe']) { const v = (L.sum[k] || 0) / L.n; if (Math.abs(v) >= (k === 'schaerfe' ? 0.1 : 3)) { o[k] = Math.round(v * 10) / 10; any = true; } }
+  return any ? o : null;
+}
+const meinLook = () => ($('#meinLook') && $('#meinLook').checked ? lernSchnitt() : null);
+function lernZeigen() {
+  const L = lernDaten(), m = lernSchnitt(), e = $('#lernInfo'); if (!e) return;
+  const NAME = { hell: 'Helligkeit', kontrast: 'Kontrast', saettigung: 'Sättigung', waerme: 'Wärme', schaerfe: 'Schärfe' };
+  e.textContent = L.n < 3 ? `Gelernt wird aus deinen „KI ändern“-Wünschen (bisher ${L.n} von mindestens 3).`
+    : m ? 'Gelernt aus ' + L.n + ' Korrekturen: ' + Object.entries(m).map(([k, v]) => `${NAME[k]} ${v > 0 ? '+' : ''}${String(v).replace('.', ',')}`).join(', ') : `Aus ${L.n} Korrekturen gibt es noch keine Richtung, die du immer willst.`;
+  $('#meinLook').disabled = !m;
+}
+try { $('#meinLook').checked = localStorage.getItem('fotoMeinLook') === '1'; } catch (e) {}
+$('#meinLook').addEventListener('change', (e) => { try { localStorage.setItem('fotoMeinLook', e.target.checked ? '1' : '0'); } catch (er) {} });
+lernZeigen();
+
+/* ---------- Referenzfotos ---------- */
+const refListe = () => { try { const v = JSON.parse(localStorage.getItem('fotoRef') || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.startsWith('data:image/')) : []; } catch (e) { return []; } };
+// Standard-Look aus euren verkauften Vinted-Anzeigen (Levi's 504 + 502, Mittelwert von 11 Fotos), gilt ohne eigene Referenzfotos
+const VINTED_REF = { y: 130, s: 60, cb: 0, cr: -0.5 };
+const refAktiv = () => !!($('#refOn') && $('#refOn').checked);
+let refStatsCache = null;
+// Helligkeit, Kontrast und Farbstich eines Bildes (klein gerechnet)
+async function bildStats(blob) {
+  const bm = await createImageBitmap(blob), sc = 160 / Math.max(bm.width, bm.height), c = new OffscreenCanvas(Math.max(8, Math.round(bm.width * sc)), Math.max(8, Math.round(bm.height * sc)));
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bm, 0, 0, c.width, c.height); bm.close && bm.close();
+  const d = x.getImageData(0, 0, c.width, c.height).data, n = d.length / 4; let sy = 0, sy2 = 0, sb = 0, sr = 0;
+  for (let i = 0; i < n; i++) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], y = 0.299 * r + 0.587 * g + 0.114 * b; sy += y; sy2 += y * y; sb += (b - y) * 0.564; sr += (r - y) * 0.713; }
+  const my = sy / n; return { y: my, s: Math.sqrt(Math.max(1, sy2 / n - my * my)), cb: sb / n, cr: sr / n };
+}
+async function refStats() {
+  if (refStatsCache) return refStatsCache;
+  const L = refListe(), st = []; for (const u of L) { try { st.push(await bildStats(await (await fetch(u)).blob())); } catch (e) {} }
+  if (!st.length) return (refStatsCache = VINTED_REF);
+  const avg = (k) => st.reduce((a, o) => a + o[k], 0) / st.length;
+  return (refStatsCache = { y: avg('y'), s: avg('s'), cb: avg('cb'), cr: avg('cr') });
+}
+// Halber Weg zur Referenz: sanft, damit nichts künstlich wirkt
+async function lookFuer(blob) {
+  const R = await refStats(), S = await bildStats(blob); if (!R) return { hell: 0, kontrast: 0, waerme: 0 };
+  const cl = (v, m) => Math.max(-m, Math.min(m, v));
+  return { hell: cl((R.y - S.y) * 0.5 / 1.6, 15), kontrast: cl((R.s / S.s - 1) * 100 * 0.5, R === VINTED_REF ? 8 : 12), waerme: cl(((R.cr - S.cr) - (R.cb - S.cb)) * 0.5 / 1.4, 10) };
+}
+function refZeigen() {
+  const L = refListe();
+  $('#refs').innerHTML = L.map((u, k) => `<span class="rf" style="background-image:url('${u}')"><button type="button" data-refdel="${k}" aria-label="Referenzfoto entfernen">×</button></span>`).join('') + (L.length < 3 ? '<button type="button" class="add" id="refAdd" aria-label="Referenzfoto hinzufügen">+</button>' : '');
+}
+async function refKlein(f) {
+  const bm = await createImageBitmap(f, { imageOrientation: 'from-image' }), sc = Math.min(1, 640 / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
+  c.width = Math.round(bm.width * sc); c.height = Math.round(bm.height * sc); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); bm.close && bm.close();
+  return c.toDataURL('image/jpeg', 0.82);
+}
+function refNeu() { refStatsCache = null; refZeigen(); photos.filter((p) => p.state === 'done' && !p.zettel && p.base && !p.orig).forEach(reAdj); }
+$('#refs').addEventListener('click', (e) => {
+  if (e.target.closest('#refAdd')) { $('#refFile').click(); return; }
+  const d = e.target.closest('[data-refdel]'); if (!d) return;
+  const L = refListe(); L.splice(+d.dataset.refdel, 1); try { localStorage.setItem('fotoRef', JSON.stringify(L)); } catch (er) {} refNeu();
+});
+$('#refFile').addEventListener('change', async (e) => {
+  const fs = [...e.target.files]; e.target.value = ''; const L = refListe();
+  for (const f of fs) { if (L.length >= 3) break; try { L.push(await refKlein(f)); } catch (er) {} }
+  try { localStorage.setItem('fotoRef', JSON.stringify(L)); } catch (er) { toast('Zu wenig Speicher für die Referenzfotos.'); }
+  refNeu();
+});
+$('#refOn').addEventListener('change', refNeu);
+refZeigen();
+
+/* ---------- KI prüft alle Fotos ---------- */
+const CHECK_WISH = `Prüfe das Ergebnis (Bild 1) genau mit dieser Checkliste und korrigiere NUR echte Fehler. Vergleiche dafür mit dem Original (Bild 0).
+1. Reste vom alten Boden, Fliesen, Pappe, Kabel, Möbel oder Fussel neben dem Artikel? -> "weg".
+2. Weiße oder helle Lichtstreifen außen am Rand des Artikels (oft links oder im Schritt)? -> "weg", aber nur außerhalb des Stoffes.
+3. Zwischen den Beinen bzw. Ärmeln noch alter Boden oder komische Schatten? -> "weg".
+4. Fehlen Teile des Artikels: Knöpfe, Nieten, Gürtelschlaufen, Etiketten, Patches, Bund, Saum, Ärmelenden, Schrift? -> "dazu".
+5. Finger oder Hand abgeschnitten? -> "dazu".
+6. Deutlich zu dunkel oder gelbstichig? -> kleine Werte bei "hell" oder "waerme".
+Wenn alles passt, ändere nichts und schreib in "antwort" nur "Alles in Ordnung".`;
+$('#kiCheckBtn').addEventListener('click', async () => {
+  const list = photos.filter((p) => p.state === 'done' && !p.zettel && !p.kept && !p.orig);
+  if (!list.length) { toast('Noch keine fertigen Fotos zum Prüfen.'); return; }
+  const btn = $('#kiCheckBtn'); btn.disabled = true;
+  for (let k = 0; k < list.length; k++) {
+    const p = list[k]; btn.textContent = `KI prüft … ${k + 1} von ${list.length}`; p.kiOpen = true;
+    await kiEdit(p, { wish: CHECK_WISH, check: true });
+    // wenn neu freigestellt wird: warten, bis das Foto fertig ist, bevor das nächste geprüft wird
+    while (p.state !== 'done' && p.state !== 'error') await new Promise((r) => setTimeout(r, 500));
+  }
+  btn.disabled = false; btn.textContent = 'KI prüft alle'; toast('KI-Prüfung fertig. Was geändert wurde, steht bei den Fotos.');
+});
+
 function kiUndo(p) {
   const h = (p.kiHist || []).pop(); if (!h) return;
   const rerun = JSON.stringify(h.opts) !== JSON.stringify(p.opts);
